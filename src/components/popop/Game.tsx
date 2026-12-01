@@ -1,0 +1,1076 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Heart,
+  Utensils,
+  Droplets,
+  Gamepad2,
+  Moon,
+  Home,
+  Map,
+  Store,
+  Joystick,
+  User,
+  Lock,
+  Pill,
+  IdCard,
+  Smile,
+  Zap,
+  Star,
+  X,
+} from "lucide-react";
+import chambre from "@/assets/chambre.jpg";
+import accueil from "@/assets/popop_accueil.jpg.asset.json";
+import { POPOP_CONFIG, type ActionKey, type Species } from "@/lib/popop-config";
+import {
+  applyAction,
+  applyElapsed,
+  finishMiniGame,
+  levelFromXp,
+  moodOf,
+  newSave,
+  useRemedy as giveRemedy,
+  type PopopSave,
+} from "@/lib/popop-engine";
+import { speciesSound, uiSound } from "@/lib/popop-sound";
+import { Egg } from "./Egg";
+import { SPECIES, SPECIES_ORDER } from "./species";
+
+const SAVE_KEY = "popop-save-v1";
+const ONB_KEY = "popop-onboarding-v1";
+type Phase = "launch" | "compte" | "refuge" | "eclosion" | "nom" | "jeu";
+interface Onboarding {
+  phase: Phase;
+  birthYear?: number;
+  species?: Species;
+}
+
+function load<T>(k: string): T | null {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
+}
+const store = (k: string, v: unknown) =>
+  localStorage.setItem(k, JSON.stringify(v));
+
+export function Game() {
+  const [ready, setReady] = useState(false);
+  const [onb, setOnb] = useState<Onboarding>({ phase: "launch" });
+  const [save, setSave] = useState<PopopSave | null>(null);
+  const [greeting, setGreeting] = useState<string | null>(null);
+
+  useEffect(() => {
+    const s = load<PopopSave>(SAVE_KEY);
+    if (s) {
+      const away = Date.now() - s.lastUpdate;
+      const next = applyElapsed(s, Date.now(), true);
+      setSave(next);
+      store(SAVE_KEY, next);
+      if (away > 5 * 60_000)
+        setGreeting(
+          next.health === "malade"
+            ? "Tu es là... J'ai besoin que tu me soignes..."
+            : next.health === "endormi"
+              ? "Il t'a attendu ! Il se réveille tout doucement…"
+              : "Tu es revenu ! Je suis content de te revoir !",
+        );
+      setOnb({ phase: "jeu" });
+    } else {
+      const o = load<Onboarding>(ONB_KEY);
+      if (o && o.phase !== "launch") setOnb(o);
+    }
+    setReady(true);
+  }, []);
+
+  const goOnb = (o: Onboarding) => {
+    setOnb(o);
+    store(ONB_KEY, o);
+  };
+
+  if (!ready)
+    return (
+      <Shell>
+        <div className="m-auto font-display text-3xl text-primary">Pop'Op…</div>
+      </Shell>
+    );
+
+  return (
+    <Shell>
+      {onb.phase === "launch" && (
+        <Launch
+          onPlay={() => {
+            uiSound();
+            goOnb({ phase: "compte" });
+          }}
+        />
+      )}
+      {onb.phase === "compte" && (
+        <Compte onDone={(birthYear) => goOnb({ phase: "refuge", birthYear })} />
+      )}
+      {onb.phase === "refuge" && (
+        <Refuge
+          onChoose={(species) => goOnb({ ...onb, phase: "eclosion", species })}
+        />
+      )}
+      {onb.phase === "eclosion" && onb.species && (
+        <Eclosion
+          species={onb.species}
+          onDone={() => goOnb({ ...onb, phase: "nom" })}
+        />
+      )}
+      {onb.phase === "nom" && onb.species && (
+        <Nommer
+          species={onb.species}
+          onDone={(name) => {
+            const s = newSave({
+              birthYear: onb.birthYear ?? 0,
+              species: onb.species!,
+              name,
+              now: Date.now(),
+            });
+            store(SAVE_KEY, s);
+            localStorage.removeItem(ONB_KEY);
+            setSave(s);
+            setOnb({ phase: "jeu" });
+          }}
+        />
+      )}
+      {onb.phase === "jeu" && save && (
+        <MainScreen
+          save={save}
+          setSave={setSave}
+          greeting={greeting}
+          clearGreeting={() => setGreeting(null)}
+          onReset={() => {
+            localStorage.removeItem(SAVE_KEY);
+            localStorage.removeItem(ONB_KEY);
+            setSave(null);
+            setOnb({ phase: "launch" });
+          }}
+        />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh justify-center bg-muted">
+      <div className="relative flex h-dvh w-full max-w-[460px] flex-col overflow-hidden bg-background shadow-2xl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Logo({ className = "" }: { className?: string }) {
+  return (
+    <h1
+      className={`font-display font-extrabold leading-none text-primary drop-shadow-[0_3px_0_var(--card)] ${className}`}
+    >
+      Pop'Op
+    </h1>
+  );
+}
+
+function Btn({
+  children,
+  onClick,
+  disabled,
+  variant = "primary",
+  className = "",
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  variant?: "primary" | "soft";
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`rounded-full px-8 py-3 font-display text-xl font-bold shadow-soft transition active:translate-y-1 disabled:opacity-50 ${variant === "primary" ? "bg-primary text-primary-foreground" : "bg-card text-foreground"} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* M0.2 — écran de lancement */
+function Launch({ onPlay }: { onPlay: () => void }) {
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-end gap-6 pb-16">
+      <img
+        src={accueil.url}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        fetchPriority="high"
+      />
+      <div className="relative mx-6 rounded-3xl bg-card/85 p-5 text-center backdrop-blur-sm">
+        <Logo className="text-6xl" />
+        <p className="mt-2 text-foreground">
+          Un petit compagnon t'attend dans son œuf. Prends-en soin, et vivez de
+          doux moments ensemble.
+        </p>
+      </div>
+      <Btn onClick={onPlay} className="relative px-14 text-2xl">
+        Jouer
+      </Btn>
+    </div>
+  );
+}
+
+/* M0.2 — connexion / invité + année de naissance */
+function Compte({ onDone }: { onDone: (birthYear: number) => void }) {
+  const [year, setYear] = useState("");
+  const now = new Date().getFullYear();
+  const y = Number(year);
+  const valid = /^\d{4}$/.test(year) && y >= now - 110 && y <= now;
+  return (
+    <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
+      <Logo className="text-center text-5xl" />
+      <section className="rounded-3xl bg-card p-5 shadow-soft">
+        <h2 className="font-display text-xl font-bold">
+          Comment veux-tu jouer ?
+        </h2>
+        <div className="mt-3 space-y-3">
+          <div className="rounded-2xl border-2 border-dashed border-border p-4 opacity-60">
+            <p className="flex items-center gap-2 font-bold">
+              <Lock className="h-4 w-4" /> Connexion par e-mail
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Profil et sauvegarde synchronisée — bientôt disponible.
+            </p>
+          </div>
+          <div className="rounded-2xl border-2 border-primary bg-muted p-4">
+            <p className="font-bold">Mode invité</p>
+            <p className="text-sm text-muted-foreground">
+              Ta partie est sauvegardée uniquement sur cet appareil. Si tu
+              effaces les données du navigateur ou changes d'appareil, elle sera
+              perdue.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section className="rounded-3xl bg-card p-5 shadow-soft">
+        <label htmlFor="annee" className="font-display text-xl font-bold">
+          Ton année de naissance
+        </label>
+        <input
+          id="annee"
+          inputMode="numeric"
+          maxLength={4}
+          placeholder="ex. 2008"
+          value={year}
+          onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
+          className="mt-3 w-full rounded-2xl border-2 border-input bg-background px-4 py-3 text-center font-display text-2xl outline-hidden focus:border-primary"
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Elle sert uniquement à des statistiques globales sur la communauté et
+          à adapter les achats. Rien d'autre n'est demandé.
+        </p>
+      </section>
+      <Btn
+        disabled={!valid}
+        onClick={() => {
+          uiSound();
+          onDone(y);
+        }}
+        className="mx-auto"
+      >
+        Continuer en invité
+      </Btn>
+    </div>
+  );
+}
+
+/* M0.2/M0.3 — refuge et choix de l'œuf */
+function Refuge({ onChoose }: { onChoose: (s: Species) => void }) {
+  const [sel, setSel] = useState<Species | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <div className="relative flex flex-1 flex-col">
+      <img
+        src={chambre}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="relative flex flex-1 flex-col p-5">
+        <div className="rounded-3xl bg-card/90 p-4 text-center shadow-soft">
+          <h2 className="font-display text-2xl font-bold">
+            Le refuge des œufs
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Touche un œuf pour l'observer. Chaque espèce est aussi adorable —
+            aucune n'a d'avantage.
+          </p>
+        </div>
+        <div className="mt-auto grid grid-cols-2 gap-4">
+          {SPECIES_ORDER.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                uiSound();
+                setSel(s);
+              }}
+              aria-label={`Œuf ${SPECIES[s].label}`}
+              aria-pressed={sel === s}
+              className={`flex flex-col items-center rounded-3xl bg-card/80 p-3 transition ${sel === s ? "ring-4 ring-primary -translate-y-1" : ""}`}
+            >
+              <Egg
+                species={s}
+                className={`h-28 ${sel === s ? "anim-wobble" : ""}`}
+              />
+              <div className="-mt-3 h-4 w-24 rounded-full bg-secondary" />
+              <p className="mt-2 text-xs text-muted-foreground">
+                {SPECIES[s].hint}
+              </p>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex h-16 justify-center">
+          {sel && <Btn onClick={() => setConfirm(true)}>Choisir</Btn>}
+        </div>
+      </div>
+      {confirm && sel && (
+        <Modal onClose={() => setConfirm(false)}>
+          <Egg species={sel} className="mx-auto h-28" />
+          <p className="mt-3 text-center font-bold">
+            Ce choix est définitif. Tu veux accueillir cet œuf ?
+          </p>
+          <div className="mt-4 flex justify-center gap-3">
+            <Btn variant="soft" onClick={() => setConfirm(false)}>
+              Changer
+            </Btn>
+            <Btn onClick={() => onChoose(sel)}>Confirmer</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/* M0.3 — éclosion en 3 touches */
+function Eclosion({
+  species,
+  onDone,
+}: {
+  species: Species;
+  onDone: () => void;
+}) {
+  const [taps, setTaps] = useState(0);
+  const [k, setK] = useState(0);
+  const hatched = taps >= 3;
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-center gap-6 p-6">
+      <img
+        src={chambre}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="relative rounded-3xl bg-card/90 px-5 py-3 text-center font-bold shadow-soft">
+        {hatched
+          ? "« Bonjour ! Heureux de te rencontrer ! »"
+          : "Tapote l'œuf doucement…"}
+      </div>
+      {!hatched ? (
+        <button
+          key={k}
+          type="button"
+          aria-label="Tapoter l'œuf"
+          className="relative anim-wobble"
+          onClick={() => {
+            speciesSound(species);
+            setTaps(taps + 1);
+            setK(k + 1);
+          }}
+        >
+          <Egg species={species} cracks={taps} className="h-64" />
+        </button>
+      ) : (
+        <img
+          src={SPECIES[species].img}
+          alt={SPECIES[species].label}
+          className="relative h-64 object-contain anim-appear"
+        />
+      )}
+      {hatched && (
+        <Btn className="relative" onClick={onDone}>
+          Continuer
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+/* M0.4 — nom */
+function Nommer({
+  species,
+  onDone,
+}: {
+  species: Species;
+  onDone: (n: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const ok = name.trim().length >= 1;
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-center gap-5 p-6">
+      <img
+        src={chambre}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="relative rounded-3xl bg-card/90 px-5 py-3 font-bold shadow-soft">
+        « Comment veux-tu m'appeler ? »
+      </div>
+      <img
+        src={SPECIES[species].img}
+        alt=""
+        className={`relative h-52 object-contain ${SPECIES[species].idle}`}
+      />
+      <input
+        aria-label="Nom du compagnon"
+        maxLength={14}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Son nom"
+        className="relative w-64 rounded-2xl border-2 border-input bg-card px-4 py-3 text-center font-display text-2xl outline-hidden focus:border-primary"
+      />
+      <p className="relative rounded-xl bg-card/80 px-3 text-xs text-muted-foreground">
+        Le nom est définitif.
+      </p>
+      <Btn
+        className="relative"
+        disabled={!ok}
+        onClick={() => {
+          speciesSound(species);
+          onDone(name.trim());
+        }}
+      >
+        Valider
+      </Btn>
+    </div>
+  );
+}
+
+function Modal({
+  children,
+  onClose,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="absolute inset-0 z-40 flex items-center justify-center bg-night p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        className="relative w-full rounded-3xl bg-card p-6 shadow-soft anim-appear"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Fermer"
+          onClick={onClose}
+          className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const ACTIONS: { key: ActionKey; label: string; icon: typeof Heart }[] = [
+  { key: "nourrir", label: "Nourrir", icon: Utensils },
+  { key: "laver", label: "Laver", icon: Droplets },
+  { key: "jouer", label: "Jouer", icon: Gamepad2 },
+  { key: "caresser", label: "Caresser", icon: Heart },
+  { key: "dormir", label: "Dormir", icon: Moon },
+];
+const TUTO_TEXT: Record<string, string> = {
+  caresser: "Caresse-moi ! Touche « Caresser ».",
+  nourrir: "J'ai un petit creux… Touche « Nourrir ».",
+  laver: "Un petit bain ? Touche « Laver ».",
+  jouer: "On joue ensemble ? Touche « Jouer ».",
+};
+type Tab = "accueil" | "jeux" | "profil";
+
+/* M0.5 — écran principal */
+function MainScreen({
+  save,
+  setSave,
+  greeting,
+  clearGreeting,
+  onReset,
+}: {
+  save: PopopSave;
+  setSave: (s: PopopSave) => void;
+  greeting: string | null;
+  clearGreeting: () => void;
+  onReset: () => void;
+}) {
+  const [anim, setAnim] = useState<string | null>(null);
+  const [fx, setFx] = useState<{ id: number; kind: ActionKey } | null>(null);
+  const [sleeping, setSleeping] = useState(false);
+  const [tab, setTab] = useState<Tab>("accueil");
+  const [sheet, setSheet] = useState(false);
+  const [locked, setLocked] = useState<string | null>(null);
+  const [tutoEnd, setTutoEnd] = useState(false);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const commit = useCallback(
+    (s: PopopSave) => {
+      saveRef.current = s;
+      setSave(s);
+      store(SAVE_KEY, s);
+    },
+    [setSave],
+  );
+
+  useEffect(() => {
+    const id = setInterval(
+      () => commit(applyElapsed(saveRef.current, Date.now(), false)),
+      5000,
+    );
+    const vis = () => {
+      if (document.visibilityState === "hidden")
+        commit(applyElapsed(saveRef.current, Date.now(), false));
+      else commit(applyElapsed(saveRef.current, Date.now(), true));
+    };
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("pagehide", vis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("pagehide", vis);
+    };
+  }, [commit]);
+
+  const mood = moodOf(save);
+  const sp = SPECIES[save.species];
+  const level = levelFromXp(save.xp);
+  const xpInLevel =
+    level >= POPOP_CONFIG.maxLevel
+      ? POPOP_CONFIG.xpPerLevel
+      : save.xp % POPOP_CONFIG.xpPerLevel;
+
+  const act = (key: ActionKey) => {
+    if (sleeping) return;
+    if (save.tutorial !== "fini" && save.tutorial !== key) return;
+    clearGreeting();
+    const wasTuto = save.tutorial !== "fini";
+    const run = () => {
+      const next = applyAction(saveRef.current, key);
+      commit(next);
+      if (wasTuto && next.tutorial === "fini") setTutoEnd(true);
+    };
+    speciesSound(save.species, mood !== "malade");
+    setFx({ id: Date.now(), kind: key });
+    if (key === "dormir") {
+      setSleeping(true);
+      setTimeout(() => {
+        setSleeping(false);
+        run();
+      }, 3500);
+      return;
+    }
+    const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
+    setAnim(
+      key === "jouer"
+        ? playAnims[Math.floor(Math.random() * 3)]!
+        : key === "nourrir"
+          ? "anim-eat"
+          : key === "caresser" && mood === "joyeux"
+            ? "anim-jump"
+            : "anim-eat",
+    );
+    setTimeout(() => setAnim(null), 1600);
+    run();
+  };
+
+  const bubble =
+    greeting ??
+    (save.tutorial !== "fini"
+      ? TUTO_TEXT[save.tutorial]
+      : sleeping
+        ? "Zzz…"
+        : mood === "malade"
+          ? "Je ne me sens pas bien… un remède m'aiderait."
+          : mood === "triste"
+            ? "Je me sens un peu seul…"
+            : mood === "fatigue"
+              ? "Je suis tout fatigué…"
+              : mood === "endormi"
+                ? "*bâille* Bonjour…"
+                : null);
+
+  return (
+    <div className="relative flex flex-1 flex-col">
+      <img
+        src={chambre}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        fetchPriority="high"
+      />
+      {sleeping && (
+        <div className="pointer-events-none absolute inset-0 z-10 bg-night transition" />
+      )}
+
+      {/* Haut : 4 jauges + niveau */}
+      <header className="relative z-20 space-y-2 p-3">
+        <div className="flex items-center gap-2">
+          <Logo className="text-3xl" />
+          <div className="ml-auto flex items-center gap-2 rounded-full bg-card/90 px-3 py-1 shadow-soft">
+            <Star className="h-5 w-5 fill-secondary text-secondary-foreground" />
+            <span className="text-sm font-bold">Niv. {level}</span>
+            <div className="h-2 w-16 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-primary"
+                style={{ width: `${xpInLevel}%` }}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-2 rounded-full bg-card/90 px-3 py-2 shadow-soft">
+          <Gauge
+            label="Faim"
+            icon={Utensils}
+            value={save.gauges.faim}
+            color="bg-gauge-faim"
+          />
+          <Gauge
+            label="Joie"
+            icon={Smile}
+            value={save.gauges.joie}
+            color="bg-gauge-joie"
+          />
+          <Gauge
+            label="Énergie"
+            icon={Zap}
+            value={save.gauges.energie}
+            color="bg-gauge-energie"
+          />
+          <Gauge
+            label="Hygiène"
+            icon={Droplets}
+            value={save.gauges.hygiene}
+            color="bg-gauge-hygiene"
+          />
+        </div>
+      </header>
+
+      {tab === "accueil" && (
+        <main className="relative z-20 flex flex-1 min-h-0">
+          <div className="relative flex flex-1 flex-col items-center justify-end pb-10">
+            {bubble && (
+              <div className="mb-2 max-w-[80%] rounded-3xl bg-card px-4 py-2 text-center text-sm font-bold shadow-soft anim-appear">
+                {bubble}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setSheet(true)}
+              className="flex items-center gap-1 rounded-full bg-primary px-4 py-1 font-display text-lg font-bold text-primary-foreground shadow-soft"
+              aria-label="Fiche d'identité"
+            >
+              {save.name} <IdCard className="h-4 w-4" />
+            </button>
+            <div className="relative mt-1 h-[38vh] max-h-72 w-full">
+              <img
+                src={sp.img}
+                alt={save.name}
+                className={`absolute inset-0 m-auto h-full object-contain transition-[filter] duration-1000 ${anim ?? sp.idle} ${mood === "malade" ? "grayscale-[70%] brightness-95" : mood === "triste" || mood === "fatigue" ? "saturate-50" : ""}`}
+              />
+              {fx && <Effects key={fx.id} kind={fx.kind} />}
+              {sleeping &&
+                ["Z", "z", "z"].map((z, i) => (
+                  <span
+                    key={i}
+                    className="anim-zzz absolute right-1/4 top-4 font-display text-3xl font-bold text-primary-foreground"
+                    style={{ animationDelay: `${i * 0.6}s` }}
+                  >
+                    {z}
+                  </span>
+                ))}
+            </div>
+          </div>
+          <div className="flex flex-col justify-center gap-2 pr-3">
+            {ACTIONS.map((a) => {
+              const tutoTarget = save.tutorial === a.key;
+              const dim = save.tutorial !== "fini" && !tutoTarget;
+              return (
+                <button
+                  key={a.key}
+                  type="button"
+                  onClick={() => act(a.key)}
+                  disabled={dim || sleeping}
+                  className={`flex w-[72px] flex-col items-center rounded-2xl bg-card/95 py-2 text-xs font-bold shadow-soft transition active:translate-y-1 disabled:opacity-40 ${tutoTarget ? "ring-4 ring-primary animate-pulse" : ""}`}
+                >
+                  <a.icon className="h-6 w-6 text-primary" />
+                  {a.label}
+                </button>
+              );
+            })}
+            {save.remedies > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  commit(giveRemedy(save));
+                  speciesSound(save.species);
+                  setFx({ id: Date.now(), kind: "caresser" });
+                }}
+                className="relative flex w-[72px] flex-col items-center rounded-2xl bg-accent py-2 text-xs font-bold text-accent-foreground shadow-soft"
+              >
+                <Pill className="h-6 w-6" />
+                Remède
+                <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">
+                  {save.remedies}
+                </span>
+              </button>
+            )}
+          </div>
+        </main>
+      )}
+      {tab === "jeux" && (
+        <MiniGame
+          onEnd={(score) => {
+            commit(finishMiniGame(saveRef.current, score));
+            setTab("accueil");
+          }}
+          disabled={save.tutorial !== "fini"}
+        />
+      )}
+      {tab === "profil" && <Profil save={save} onReset={onReset} />}
+
+      {/* Navigation fixe */}
+      <nav className="relative z-20 grid grid-cols-5 gap-1 bg-card/95 p-2 shadow-soft">
+        <NavBtn
+          label="Accueil"
+          icon={Home}
+          active={tab === "accueil"}
+          onClick={() => setTab("accueil")}
+        />
+        <NavBtn
+          label="Village"
+          icon={Map}
+          locked
+          onClick={() =>
+            setLocked("Le village se débloquera plus tard dans l'aventure.")
+          }
+        />
+        <NavBtn
+          label="Boutique"
+          icon={Store}
+          locked
+          onClick={() =>
+            setLocked("La boutique ouvrira dans une prochaine étape.")
+          }
+        />
+        <NavBtn
+          label="Jeux"
+          icon={Joystick}
+          active={tab === "jeux"}
+          onClick={() => setTab("jeux")}
+        />
+        <NavBtn
+          label="Profil"
+          icon={User}
+          active={tab === "profil"}
+          onClick={() => setTab("profil")}
+        />
+      </nav>
+
+      {sheet && (
+        <Modal onClose={() => setSheet(false)}>
+          <img src={sp.img} alt="" className="mx-auto h-32 object-contain" />
+          <h3 className="mt-2 text-center font-display text-2xl font-bold">
+            {save.name}
+          </h3>
+          <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <dt className="text-muted-foreground">Espèce</dt>
+            <dd className="font-bold">{sp.label}</dd>
+            <dt className="text-muted-foreground">Stade de vie</dt>
+            <dd className="font-bold">Bébé</dd>
+            <dt className="text-muted-foreground">Niveau</dt>
+            <dd className="font-bold">{level}</dd>
+          </dl>
+        </Modal>
+      )}
+      {locked && (
+        <Modal onClose={() => setLocked(null)}>
+          <p className="flex items-center gap-2 font-bold">
+            <Lock className="h-5 w-5 shrink-0" />
+            {locked}
+          </p>
+        </Modal>
+      )}
+      {tutoEnd && (
+        <Modal onClose={() => setTutoEnd(false)}>
+          <p className="text-center font-display text-2xl font-bold">
+            « Notre aventure commence enfin ensemble ! »
+          </p>
+          <p className="mt-3 flex items-center justify-center gap-2 text-sm">
+            <Pill className="h-5 w-5 text-primary" /> Récompense :{" "}
+            {POPOP_CONFIG.tutorialRewardRemedies} remède offert
+          </p>
+          <div className="mt-4 flex justify-center">
+            <Btn onClick={() => setTutoEnd(false)}>Super !</Btn>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Gauge({
+  label,
+  icon: Icon,
+  value,
+  color,
+}: {
+  label: string;
+  icon: typeof Heart;
+  value: number;
+  color: string;
+}) {
+  return (
+    <div
+      className="flex min-w-0 items-center gap-1"
+      title={`${label} : ${Math.round(value)} %`}
+    >
+      <Icon className="h-4 w-4 shrink-0 text-foreground" aria-label={label} />
+      <div
+        className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted"
+        role="meter"
+        aria-label={label}
+        aria-valuenow={Math.round(value)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={`h-full rounded-full ${color} transition-all duration-500`}
+          style={{ width: `${value}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function NavBtn({
+  label,
+  icon: Icon,
+  active,
+  locked,
+  onClick,
+}: {
+  label: string;
+  icon: typeof Heart;
+  active?: boolean;
+  locked?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative flex flex-col items-center rounded-2xl py-1.5 text-[11px] font-bold ${active ? "bg-primary text-primary-foreground" : locked ? "text-muted-foreground opacity-60" : "text-foreground"}`}
+    >
+      <Icon className="h-5 w-5" />
+      {label}
+      {locked && <Lock className="absolute right-2 top-1 h-3 w-3" />}
+    </button>
+  );
+}
+
+function Effects({ kind }: { kind: ActionKey }) {
+  const items =
+    kind === "caresser"
+      ? ["💗", "💕", "💗"]
+      : kind === "laver"
+        ? ["🫧", "💧", "🫧", "💧"]
+        : kind === "nourrir"
+          ? ["🍓"]
+          : kind === "jouer"
+            ? ["✨", "⭐", "✨"]
+            : [];
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {kind === "nourrir" && (
+        <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-4xl anim-appear">
+          🍓
+        </span>
+      )}
+      {kind !== "nourrir" &&
+        items.map((e, i) => (
+          <span
+            key={i}
+            className="anim-rise absolute text-3xl"
+            style={{
+              left: `${25 + i * 18}%`,
+              top: "45%",
+              animationDelay: `${i * 0.15}s`,
+            }}
+          >
+            {e}
+          </span>
+        ))}
+    </div>
+  );
+}
+
+/* Onglet Jeux — un mini-jeu dès le début */
+function MiniGame({
+  onEnd,
+  disabled,
+}: {
+  onEnd: (score: number) => void;
+  disabled: boolean;
+}) {
+  const [running, setRunning] = useState(false);
+  const [time, setTime] = useState(20);
+  const [score, setScore] = useState(0);
+  const [star, setStar] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setTime((v) => v - 1), 1000);
+    const s = setInterval(() => setStar(Math.floor(Math.random() * 9)), 750);
+    return () => {
+      clearInterval(t);
+      clearInterval(s);
+    };
+  }, [running]);
+  useEffect(() => {
+    if (running && time <= 0) {
+      setRunning(false);
+      setStar(null);
+      setDone(true);
+    }
+  }, [time, running]);
+  return (
+    <main className="relative z-20 flex flex-1 flex-col items-center justify-center gap-4 p-5">
+      <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+        <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
+        {disabled ? (
+          <p className="text-sm text-muted-foreground">
+            Termine d'abord les premiers soins sur l'accueil.
+          </p>
+        ) : !running && !done ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Attrape un maximum d'étoiles en 20 secondes !
+            </p>
+            <Btn
+              className="mt-3"
+              onClick={() => {
+                setScore(0);
+                setTime(20);
+                setRunning(true);
+              }}
+            >
+              Commencer
+            </Btn>
+          </>
+        ) : running ? (
+          <p className="font-bold">
+            ⏱ {time}s · ⭐ {score}
+          </p>
+        ) : (
+          <>
+            <p className="font-bold">Bravo ! {score} étoiles attrapées.</p>
+            <Btn className="mt-3" onClick={() => onEnd(score)}>
+              Retour au compagnon
+            </Btn>
+          </>
+        )}
+      </div>
+      {running && (
+        <div className="grid w-full grid-cols-3 gap-3">
+          {Array.from({ length: 9 }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={star === i ? "Étoile" : "Case vide"}
+              onClick={() => {
+                if (star === i) {
+                  setScore((s) => s + 1);
+                  setStar(null);
+                  uiSound();
+                }
+              }}
+              className="flex aspect-square items-center justify-center rounded-3xl bg-card/80 shadow-soft"
+            >
+              {star === i && (
+                <Star className="h-12 w-12 fill-secondary text-secondary-foreground anim-appear" />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Profil({ save, onReset }: { save: PopopSave; onReset: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <main className="relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+      <div className="rounded-3xl bg-card/95 p-5 shadow-soft">
+        <h2 className="font-display text-2xl font-bold">Profil</h2>
+        <p className="mt-2 text-sm">
+          <b>Mode :</b> invité — sauvegarde locale uniquement.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Effacer les données du navigateur ou changer d'appareil fera perdre la
+          partie. La connexion par e-mail arrivera bientôt.
+        </p>
+        <p className="mt-2 text-sm">
+          <b>Remèdes en réserve :</b> {save.remedies}
+        </p>
+      </div>
+      <div className="rounded-3xl bg-card/95 p-5 shadow-soft">
+        {!confirm ? (
+          <button
+            type="button"
+            className="text-sm font-bold text-destructive"
+            onClick={() => setConfirm(true)}
+          >
+            Recommencer une nouvelle partie
+          </button>
+        ) : (
+          <div>
+            <p className="text-sm">
+              Ta partie actuelle sera effacée de cet appareil. Continuer ?
+            </p>
+            <div className="mt-2 flex gap-3">
+              <button
+                type="button"
+                className="text-sm font-bold"
+                onClick={() => setConfirm(false)}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="text-sm font-bold text-destructive"
+                onClick={onReset}
+              >
+                Effacer
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
