@@ -20,6 +20,18 @@ import {
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/popop_accueil.jpg.asset.json";
+
+// Variantes pour le bain
+import felinBath from "@/assets/bath/felin_bath.png";
+import robotBath from "@/assets/bath/robot_bath.png";
+import dragonBath from "@/assets/bath/dragon_bath.png";
+import fantomeBath from "@/assets/bath/fantome_bath.png";
+
+// Variantes pour le sommeil
+import felinSleep from "@/assets/sleep/felin_sleep.png";
+import robotSleep from "@/assets/sleep/robot_sleep.png";
+import dragonSleep from "@/assets/sleep/dragon_sleep.png";
+import fantomeSleep from "@/assets/sleep/fantome_sleep.png";
 import {
   POPOP_CONFIG,
   type ActionKey,
@@ -501,6 +513,20 @@ const FOOD_ITEMS: { key: FoodKey; emoji: string }[] = [
   { key: "cookie", emoji: "🍪" },
   { key: "gateau", emoji: "🍰" },
 ];
+// Images utilisées pendant les actions
+const BATH_IMAGES: Record<Species, string> = {
+  felin: felinBath,
+  robot: robotBath,
+  dragon: dragonBath,
+  fantome: fantomeBath,
+};
+
+const SLEEP_IMAGES: Record<Species, string> = {
+  felin: felinSleep,
+  robot: robotSleep,
+  dragon: dragonSleep,
+  fantome: fantomeSleep,
+};
 
 const ACTIONS: { key: ActionKey; label: string; icon: typeof Heart }[] = [
   { key: "nourrir", label: "Nourrir", icon: Utensils },
@@ -539,6 +565,7 @@ function MainScreen({
   food?: string;
 } | null>(null);
   const [sleeping, setSleeping] = useState(false);
+const [bathing, setBathing] = useState(false);
   const [tab, setTab] = useState<Tab>("accueil");
   const [sheet, setSheet] = useState(false);
 const [foodPanel, setFoodPanel] = useState(false);
@@ -577,6 +604,11 @@ const [foodPanel, setFoodPanel] = useState(false);
 
   const mood = moodOf(save);
   const sp = SPECIES[save.species];
+const creatureImage = sleeping
+  ? SLEEP_IMAGES[save.species]
+  : bathing
+    ? BATH_IMAGES[save.species]
+    : sp.img;
   const level = levelFromXp(save.xp);
   const xpInLevel =
     level >= POPOP_CONFIG.maxLevel
@@ -613,15 +645,22 @@ const act = (key: ActionKey) => {
     return;
   }
 
-  const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
+  if (key === "laver") {
+    setBathing(true);
+    setTimeout(() => setBathing(false), 1600);
+  }
 
-  setAnim(
-    key === "jouer"
-      ? playAnims[Math.floor(Math.random() * 3)]!
-      : key === "caresser" && mood === "joyeux"
-        ? "anim-jump"
-        : "anim-eat",
-  );
+   const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
+
+  if (key !== "laver") {
+    setAnim(
+      key === "jouer"
+        ? playAnims[Math.floor(Math.random() * 3)]!
+        : key === "caresser" && mood === "joyeux"
+          ? "anim-jump"
+          : "anim-eat",
+    );
+  }
 
   setTimeout(() => setAnim(null), 1600);
   run();
@@ -745,7 +784,7 @@ const act = (key: ActionKey) => {
             </button>
             <div className="relative mt-1 h-[38vh] max-h-72 w-full">
               <img
-                src={sp.img}
+                src={creatureImage}
                 alt={save.name}
                 className={`absolute inset-0 m-auto h-full object-contain transition-[filter] duration-1000 ${anim ?? sp.idle} ${mood === "malade" ? "grayscale-[70%] brightness-95" : mood === "triste" || mood === "fatigue" ? "saturate-50" : ""}`}
               />
@@ -1005,7 +1044,7 @@ function Effects({
     kind === "caresser"
       ? ["💗", "💕", "💗"]
       : kind === "laver"
-        ? ["🧼", "💧", "🧼", "💧"]
+  	? ["💦", "🧼", "💦", "🧼"]
         : kind === "jouer"
           ? ["✨", "⭐", "✨"]
           : [];
