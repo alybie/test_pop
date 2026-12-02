@@ -20,7 +20,12 @@ import {
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/popop_accueil.jpg.asset.json";
-import { POPOP_CONFIG, type ActionKey, type Species } from "@/lib/popop-config";
+import {
+  POPOP_CONFIG,
+  type ActionKey,
+  type Species,
+  type FoodKey,
+} from "@/lib/popop-config";
 import {
   applyAction,
   applyElapsed,
@@ -29,6 +34,7 @@ import {
   moodOf,
   newSave,
   useRemedy as giveRemedy,
+useFood,
   type PopopSave,
 } from "@/lib/popop-engine";
 import { speciesSound, uiSound } from "@/lib/popop-sound";
@@ -489,6 +495,13 @@ function Modal({
   );
 }
 
+const FOOD_ITEMS: { key: FoodKey; emoji: string }[] = [
+  { key: "fraise", emoji: "🍓" },
+  { key: "pomme", emoji: "🍎" },
+  { key: "cookie", emoji: "🍪" },
+  { key: "gateau", emoji: "🍰" },
+];
+
 const ACTIONS: { key: ActionKey; label: string; icon: typeof Heart }[] = [
   { key: "nourrir", label: "Nourrir", icon: Utensils },
   { key: "laver", label: "Laver", icon: Droplets },
@@ -507,6 +520,7 @@ type Tab = "accueil" | "jeux" | "profil";
 /* M0.5 — écran principal */
 function MainScreen({
   save,
+
   setSave,
   greeting,
   clearGreeting,
@@ -519,10 +533,15 @@ function MainScreen({
   onReset: () => void;
 }) {
   const [anim, setAnim] = useState<string | null>(null);
-  const [fx, setFx] = useState<{ id: number; kind: ActionKey } | null>(null);
+  const [fx, setFx] = useState<{
+  id: number;
+  kind: ActionKey;
+  food?: string;
+} | null>(null);
   const [sleeping, setSleeping] = useState(false);
   const [tab, setTab] = useState<Tab>("accueil");
   const [sheet, setSheet] = useState(false);
+const [foodPanel, setFoodPanel] = useState(false);
   const [locked, setLocked] = useState<string | null>(null);
   const [tutoEnd, setTutoEnd] = useState(false);
   const saveRef = useRef(save);
@@ -564,40 +583,79 @@ function MainScreen({
       ? POPOP_CONFIG.xpPerLevel
       : save.xp % POPOP_CONFIG.xpPerLevel;
 
-  const act = (key: ActionKey) => {
-    if (sleeping) return;
-    if (save.tutorial !== "fini" && save.tutorial !== key) return;
-    clearGreeting();
-    const wasTuto = save.tutorial !== "fini";
-    const run = () => {
-      const next = applyAction(saveRef.current, key);
-      commit(next);
-      if (wasTuto && next.tutorial === "fini") setTutoEnd(true);
-    };
-    speciesSound(save.species, mood !== "malade");
-    setFx({ id: Date.now(), kind: key });
-    if (key === "dormir") {
-      setSleeping(true);
-      setTimeout(() => {
-        setSleeping(false);
-        run();
-      }, 3500);
-      return;
-    }
-    const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
-    setAnim(
-      key === "jouer"
-        ? playAnims[Math.floor(Math.random() * 3)]!
-        : key === "nourrir"
-          ? "anim-eat"
-          : key === "caresser" && mood === "joyeux"
-            ? "anim-jump"
-            : "anim-eat",
-    );
-    setTimeout(() => setAnim(null), 1600);
-    run();
+const act = (key: ActionKey) => {
+  if (sleeping) return;
+  if (save.tutorial !== "fini" && save.tutorial !== key) return;
+
+  if (key === "nourrir") {
+    setFoodPanel(true);
+    return;
+  }
+
+  clearGreeting();
+  const wasTuto = save.tutorial !== "fini";
+
+  const run = () => {
+    const next = applyAction(saveRef.current, key);
+    commit(next);
+    if (wasTuto && next.tutorial === "fini") setTutoEnd(true);
   };
 
+  speciesSound(save.species, mood !== "malade");
+  setFx({ id: Date.now(), kind: key });
+
+  if (key === "dormir") {
+    setSleeping(true);
+    setTimeout(() => {
+      setSleeping(false);
+      run();
+    }, 3500);
+    return;
+  }
+
+  const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
+
+  setAnim(
+    key === "jouer"
+      ? playAnims[Math.floor(Math.random() * 3)]!
+      : key === "caresser" && mood === "joyeux"
+        ? "anim-jump"
+        : "anim-eat",
+  );
+
+  setTimeout(() => setAnim(null), 1600);
+  run();
+};
+
+  const feed = (food: FoodKey) => {
+    if (sleeping) return;
+
+    const current = saveRef.current;
+    const next = useFood(current, food);
+
+    // Si le stock n'a pas diminué, aucun aliment n'a été consommé.
+        if (next.inventory[food] === current.inventory[food]) return;
+
+    const wasTuto = current.tutorial !== "fini";
+
+    clearGreeting();
+    commit(next);
+
+    if (wasTuto && next.tutorial === "fini") {
+      setTutoEnd(true);
+    }
+
+    setFoodPanel(false);
+    speciesSound(current.species, moodOf(current) !== "malade");
+    setFx({
+  id: Date.now(),
+  kind: "nourrir",
+  food: FOOD_ITEMS.find((item) => item.key === food)?.emoji,
+});
+    setAnim("anim-eat");
+
+    setTimeout(() => setAnim(null), 1600);
+  };
   const bubble =
     greeting ??
     (save.tutorial !== "fini"
@@ -691,7 +749,7 @@ function MainScreen({
                 alt={save.name}
                 className={`absolute inset-0 m-auto h-full object-contain transition-[filter] duration-1000 ${anim ?? sp.idle} ${mood === "malade" ? "grayscale-[70%] brightness-95" : mood === "triste" || mood === "fatigue" ? "saturate-50" : ""}`}
               />
-              {fx && <Effects key={fx.id} kind={fx.kind} />}
+              {fx && <Effects key={fx.id} kind={fx.kind} food={fx.food} />}
               {sleeping &&
                 ["Z", "z", "z"].map((z, i) => (
                   <span
@@ -806,6 +864,41 @@ function MainScreen({
           </dl>
         </Modal>
       )}
+
+      {foodPanel && (
+        <Modal onClose={() => setFoodPanel(false)}>
+          <h3 className="mb-4 text-center font-display text-2xl font-bold">
+            Choisir un aliment
+          </h3>
+
+          <div className="grid grid-cols-2 gap-3">
+            {FOOD_ITEMS.map((food) => {
+              const quantity = save.inventory[food.key];
+
+              return (
+                <button
+                  key={food.key}
+                  type="button"
+                  onClick={() => feed(food.key)}
+                  disabled={quantity <= 0 || sleeping}
+                  className="flex flex-col items-center rounded-2xl bg-muted p-4 shadow-soft transition active:scale-95 disabled:opacity-40"
+                >
+                  <span className="text-4xl">{food.emoji}</span>
+
+                  <span className="mt-2 font-bold">
+                    {POPOP_CONFIG.foods[food.key].label}
+                  </span>
+
+                  <span className="text-sm text-muted-foreground">
+                    Stock : {quantity}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Modal>
+      )}
+
       {locked && (
         <Modal onClose={() => setLocked(null)}>
           <p className="flex items-center gap-2 font-bold">
@@ -892,24 +985,39 @@ function NavBtn({
   );
 }
 
-function Effects({ kind }: { kind: ActionKey }) {
+function Effects({
+  kind,
+  food,
+}: {
+  kind: ActionKey;
+  food?: string;
+}) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 1600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
   const items =
     kind === "caresser"
       ? ["💗", "💕", "💗"]
       : kind === "laver"
         ? ["🫧", "💧", "🫧", "💧"]
-        : kind === "nourrir"
-          ? ["🍓"]
-          : kind === "jouer"
-            ? ["✨", "⭐", "✨"]
-            : [];
+        : kind === "jouer"
+          ? ["✨", "⭐", "✨"]
+          : [];
+
   return (
     <div className="pointer-events-none absolute inset-0">
       {kind === "nourrir" && (
         <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-4xl anim-appear">
-          🍓
+          {food ?? "🍓"}
         </span>
       )}
+
       {kind !== "nourrir" &&
         items.map((e, i) => (
           <span

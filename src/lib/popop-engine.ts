@@ -1,8 +1,17 @@
-import { POPOP_CONFIG, type ActionKey, type GaugeKey, type Species } from "./popop-config";
+
+import {
+  POPOP_CONFIG,
+  type ActionKey,
+  type GaugeKey,
+  type Species,
+  type FoodKey,
+} from "./popop-config";
 
 export type Gauges = Record<GaugeKey, number>;
 export type HealthState = "bien" | "malade" | "endormi";
 export type TutorialStep = "caresser" | "nourrir" | "laver" | "jouer" | "fini";
+
+export type FoodInventory = Record<FoodKey, number>;
 
 export interface PopopSave {
   version: 1;
@@ -14,9 +23,17 @@ export interface PopopSave {
   health: HealthState;
   xp: number;
   remedies: number;
+  inventory: FoodInventory;
   tutorial: TutorialStep;
   lastUpdate: number;
 }
+
+export const STARTER_INVENTORY: FoodInventory = {
+  fraise: 2,
+  pomme: 2,
+  cookie: 1,
+  gateau: 1,
+};
 
 export const GAUGE_KEYS: GaugeKey[] = ["faim", "joie", "energie", "hygiene"];
 export const TUTORIAL_ORDER: TutorialStep[] = ["caresser", "nourrir", "laver", "jouer", "fini"];
@@ -27,70 +44,239 @@ export function allZero(g: Gauges) {
   return GAUGE_KEYS.every((k) => g[k] <= 0);
 }
 
-/** Applique l'écoulement du temps. `offline` = temps d'absence (diminution ralentie). */
+/** Garantit la présence d'un inventaire, y compris pour les anciennes sauvegardes. */
+export function ensureInventory(save: PopopSave): PopopSave {
+  const inventory = { ...STARTER_INVENTORY, ...(save.inventory ?? {}) };
+
+  return {
+    ...save,
+    inventory,
+  };
+}
+
+/** Applique l'écoulement du temps. */
 export function applyElapsed(save: PopopSave, now: number, offline: boolean): PopopSave {
+  save = ensureInventory(save);
+
   const ms = Math.max(0, now - save.lastUpdate);
   const hours = ms / 3_600_000;
+
   if (offline && hours >= POPOP_CONFIG.sleepAfterAbsenceHours) {
     const v = POPOP_CONFIG.wakeUpGaugeValue;
-    return { ...save, gauges: { faim: v, joie: v, energie: v, hygiene: v }, health: "endormi", lastUpdate: now };
+    return {
+      ...save,
+      gauges: { faim: v, joie: v, energie: v, hygiene: v },
+      health: "endormi",
+      lastUpdate: now,
+    };
   }
+
   const factor = offline ? POPOP_CONFIG.offlineDecayFactor : 1;
   const gauges = { ...save.gauges };
-  for (const k of GAUGE_KEYS) gauges[k] = clamp(gauges[k] - POPOP_CONFIG.decayPerHour[k] * hours * factor);
-  // Malade uniquement quand les quatre jauges sont simultanément à zéro.
-  const health: HealthState = save.health === "malade" || allZero(gauges) ? "malade" : save.health;
+
+  for (const k of GAUGE_KEYS) {
+    gauges[k] = clamp(
+      gauges[k] - POPOP_CONFIG.decayPerHour[k] * hours * factor,
+    );
+  }
+
+  const health: HealthState =
+    save.health === "malade" || allZero(gauges) ? "malade" : save.health;
+
   return { ...save, gauges, health, lastUpdate: now };
 }
 
 export function levelFromXp(xp: number) {
-  return Math.min(POPOP_CONFIG.maxLevel, 1 + Math.floor(xp / POPOP_CONFIG.xpPerLevel));
+  return Math.min(
+    POPOP_CONFIG.maxLevel,
+    1 + Math.floor(xp / POPOP_CONFIG.xpPerLevel),
+  );
 }
 
+/** Fait avancer le tutoriel et attribue sa récompense éventuelle. */
+function advanceTutorial(save: PopopSave, action: ActionKey) {
+  let tutorial = save.tutorial;
+  let remedies = save.remedies;
+
+  if (tutorial === action) {
+    const next =
+      TUTORIAL_ORDER[TUTORIAL_ORDER.indexOf(tutorial) + 1] ?? "fini";
+
+    tutorial = next;
+
+    if (next === "fini") {
+      remedies += POPOP_CONFIG.tutorialRewardRemedies;
+    }
+  }
+
+  return { tutorial, remedies };
+}
+
+/** Actions classiques : caresser, laver, jouer, dormir et nourrir (ancienne action). */
 export function applyAction(save: PopopSave, action: ActionKey): PopopSave {
+  save = ensureInventory(save);
+
   const gains = POPOP_CONFIG.actionGains[action] as Partial<Gauges>;
   const factor = save.health === "malade" ? POPOP_CONFIG.sickGainFactor : 1;
   const gauges = { ...save.gauges };
+
   for (const k of GAUGE_KEYS) {
     const g = gains[k];
-    if (g !== undefined) gauges[k] = clamp(gauges[k] + (g > 0 ? g * factor : g));
+
+    if (g !== undefined) {
+      gauges[k] = clamp(gauges[k] + (g > 0 ? g * factor : g));
+    }
   }
-  let health: HealthState = save.health === "endormi" ? "bien" : save.health;
-  if (health === "malade" && GAUGE_KEYS.every((k) => gauges[k] >= POPOP_CONFIG.slowHealThreshold)) health = "bien";
-  let tutorial = save.tutorial;
-  let remedies = save.remedies;
-  if (tutorial === action) {
-    const next = TUTORIAL_ORDER[TUTORIAL_ORDER.indexOf(tutorial) + 1] ?? "fini";
-    tutorial = next;
-    if (next === "fini") remedies += POPOP_CONFIG.tutorialRewardRemedies;
+
+  let health: HealthState =
+    save.health === "endormi" ? "bien" : save.health;
+
+  if (
+    health === "malade" &&
+    GAUGE_KEYS.every((k) => gauges[k] >= POPOP_CONFIG.slowHealThreshold)
+  ) {
+    health = "bien";
   }
-  return { ...save, gauges, health, tutorial, remedies, xp: save.xp + POPOP_CONFIG.xp.facile };
+
+  const { tutorial, remedies } = advanceTutorial(save, action);
+
+  return {
+    ...save,
+    gauges,
+    health,
+    tutorial,
+    remedies,
+    xp: save.xp + POPOP_CONFIG.xp.facile,
+  };
+}
+
+/** Ajoute un aliment à l'inventaire. */
+export function addFood(
+  save: PopopSave,
+  food: FoodKey,
+  quantity = 1,
+): PopopSave {
+  save = ensureInventory(save);
+
+  if (!Number.isInteger(quantity) || quantity <= 0) return save;
+
+  return {
+    ...save,
+    inventory: {
+      ...save.inventory,
+      [food]: save.inventory[food] + quantity,
+    },
+  };
+}
+
+/** Consomme un aliment et applique ses effets. */
+export function useFood(save: PopopSave, food: FoodKey): PopopSave {
+  save = ensureInventory(save);
+
+  if (save.inventory[food] <= 0) return save;
+
+  const item = POPOP_CONFIG.foods[food];
+  const favorite = POPOP_CONFIG.foodPreferences[save.species];
+  const factor =
+    save.health === "malade" ? POPOP_CONFIG.sickGainFactor : 1;
+
+  const gauges = { ...save.gauges };
+
+  for (const k of GAUGE_KEYS) {
+    const gain = item.effects[k] ?? 0;
+
+    if (gain > 0) {
+      gauges[k] = clamp(gauges[k] + gain * factor);
+    }
+  }
+
+  if (food === favorite) {
+    gauges.joie = clamp(
+      gauges.joie + POPOP_CONFIG.favoriteFoodBonus * factor,
+    );
+  }
+
+  let health: HealthState =
+    save.health === "endormi" ? "bien" : save.health;
+
+  if (
+    health === "malade" &&
+    GAUGE_KEYS.every((k) => gauges[k] >= POPOP_CONFIG.slowHealThreshold)
+  ) {
+    health = "bien";
+  }
+
+  const { tutorial, remedies } = advanceTutorial(save, "nourrir");
+
+  return {
+    ...save,
+    gauges,
+    health,
+    inventory: {
+      ...save.inventory,
+      [food]: save.inventory[food] - 1,
+    },
+    tutorial,
+    remedies,
+    xp: save.xp + POPOP_CONFIG.xp.facile,
+  };
 }
 
 export function useRemedy(save: PopopSave): PopopSave {
+  save = ensureInventory(save);
+
   if (save.remedies <= 0) return save;
+
   const r = POPOP_CONFIG.remedyRestore;
   const gauges = { ...save.gauges };
-  for (const k of GAUGE_KEYS) gauges[k] = clamp(gauges[k] + r);
-  return { ...save, gauges, health: "bien", remedies: save.remedies - 1 };
+
+  for (const k of GAUGE_KEYS) {
+    gauges[k] = clamp(gauges[k] + r);
+  }
+
+  return {
+    ...save,
+    gauges,
+    health: "bien",
+    remedies: save.remedies - 1,
+  };
 }
 
 export function addXp(save: PopopSave, amount: number): PopopSave {
   return { ...save, xp: save.xp + amount };
 }
 
-export type Mood = "joyeux" | "content" | "fatigue" | "triste" | "malade" | "endormi";
+export type Mood =
+  | "joyeux"
+  | "content"
+  | "fatigue"
+  | "triste"
+  | "malade"
+  | "endormi";
+
 export function moodOf(save: PopopSave): Mood {
   if (save.health === "malade") return "malade";
   if (save.health === "endormi") return "endormi";
-  const low = GAUGE_KEYS.filter((k) => save.gauges[k] < POPOP_CONFIG.lowThreshold).length;
+
+  const low = GAUGE_KEYS.filter(
+    (k) => save.gauges[k] < POPOP_CONFIG.lowThreshold,
+  ).length;
+
   if (low >= 2) return "triste";
   if (save.gauges.energie < POPOP_CONFIG.lowThreshold) return "fatigue";
-  const avg = GAUGE_KEYS.reduce((s, k) => s + save.gauges[k], 0) / 4;
+
+  const avg =
+    GAUGE_KEYS.reduce((s, k) => s + save.gauges[k], 0) / 4;
+
   return avg >= 70 ? "joyeux" : "content";
 }
 
-export function newSave(p: { birthYear: number; species: Species; name: string; now: number }): PopopSave {
+export function newSave(p: {
+  birthYear: number;
+  species: Species;
+  name: string;
+  now: number;
+}): PopopSave {
   return {
     version: 1,
     mode: "invite",
@@ -101,13 +287,26 @@ export function newSave(p: { birthYear: number; species: Species; name: string; 
     health: "bien",
     xp: 0,
     remedies: 0,
+    inventory: { ...STARTER_INVENTORY },
     tutorial: "caresser",
     lastUpdate: p.now,
   };
 }
 
-/** Fin d'un mini-jeu : un peu de joie, un peu de fatigue, XP « moyenne ». */
-export function finishMiniGame(save: PopopSave, score: number): PopopSave {
-  const gauges = { ...save.gauges, joie: clamp(save.gauges.joie + Math.min(20, 5 + score)), energie: clamp(save.gauges.energie - 5) };
-  return { ...save, gauges, xp: save.xp + POPOP_CONFIG.xp.moyenne };
+/** Fin d'un mini-jeu : un peu de joie, un peu de fatigue, XP moyenne. */
+export function finishMiniGame(
+  save: PopopSave,
+  score: number,
+): PopopSave {
+  const gauges = {
+    ...save.gauges,
+    joie: clamp(save.gauges.joie + Math.min(20, 5 + score)),
+    energie: clamp(save.gauges.energie - 5),
+  };
+
+  return {
+    ...save,
+    gauges,
+    xp: save.xp + POPOP_CONFIG.xp.moyenne,
+  };
 }
