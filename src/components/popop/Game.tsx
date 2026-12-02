@@ -41,12 +41,13 @@ import {
 import {
   applyAction,
   applyElapsed,
+  buyFood,
   finishMiniGame,
   levelFromXp,
   moodOf,
   newSave,
   useRemedy as giveRemedy,
-useFood,
+  useFood,
   type PopopSave,
 } from "@/lib/popop-engine";
 import { speciesSound, uiSound } from "@/lib/popop-sound";
@@ -569,6 +570,7 @@ const [bathing, setBathing] = useState(false);
   const [tab, setTab] = useState<Tab>("accueil");
   const [sheet, setSheet] = useState(false);
 const [foodPanel, setFoodPanel] = useState(false);
+const [shopPanel, setShopPanel] = useState(false);
   const [locked, setLocked] = useState<string | null>(null);
   const [tutoEnd, setTutoEnd] = useState(false);
   const saveRef = useRef(save);
@@ -695,6 +697,19 @@ const act = (key: ActionKey) => {
 
     setTimeout(() => setAnim(null), 1600);
   };
+const purchaseFood = (food: FoodKey) => {
+  const current = saveRef.current;
+  const next = buyFood(current, food);
+
+  if (
+    next.coins === current.coins &&
+    next.inventory[food] === current.inventory[food]
+  ) {
+    return;
+  }
+
+  commit(next);
+};
   const bubble =
     greeting ??
     (save.tutorial !== "fini"
@@ -866,13 +881,11 @@ const act = (key: ActionKey) => {
           }
         />
         <NavBtn
-          label="Boutique"
-          icon={Store}
-          locked
-          onClick={() =>
-            setLocked("La boutique ouvrira dans une prochaine étape.")
-          }
-        />
+  label="Boutique"
+  icon={Store}
+  active={shopPanel}
+  onClick={() => setShopPanel(true)}
+/>
         <NavBtn
           label="Jeux"
           icon={Joystick}
@@ -937,7 +950,54 @@ const act = (key: ActionKey) => {
           </div>
         </Modal>
       )}
+      {shopPanel && (
+        <Modal onClose={() => setShopPanel(false)}>
+          <div className="max-h-[75vh] overflow-y-auto">
+            <h3 className="text-center font-display text-2xl font-bold">
+              🏪 Boutique Pop'Op
+            </h3>
 
+            <div className="my-4 rounded-2xl bg-muted p-3 text-center">
+              <p className="text-sm text-muted-foreground">Tes pièces</p>
+              <p className="text-2xl font-bold">💰 {save.coins}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {FOOD_ITEMS.map((food) => {
+                const item = POPOP_CONFIG.foods[food.key];
+                const quantity = save.inventory[food.key];
+                const canBuy = save.coins >= item.price;
+
+                return (
+                  <div
+                    key={food.key}
+                    className="flex flex-col items-center rounded-2xl bg-muted p-3 text-center"
+                  >
+                    <span className="text-4xl">{food.emoji}</span>
+
+                    <span className="mt-2 font-bold">{item.label}</span>
+
+                    <span className="text-sm text-muted-foreground">
+                      Stock : {quantity}
+                    </span>
+
+                    <span className="mt-1 font-bold">💰 {item.price}</span>
+
+                    <button
+                      type="button"
+                      onClick={() => purchaseFood(food.key)}
+                      disabled={!canBuy}
+                      className="mt-2 w-full rounded-full bg-primary px-2 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40"
+                    >
+                      Acheter
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </Modal>
+      )}
       {locked && (
         <Modal onClose={() => setLocked(null)}>
           <p className="flex items-center gap-2 font-bold">

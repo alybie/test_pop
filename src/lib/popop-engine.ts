@@ -23,6 +23,7 @@ export interface PopopSave {
   health: HealthState;
   xp: number;
   remedies: number;
+  coins: number;
   inventory: FoodInventory;
   tutorial: TutorialStep;
   lastUpdate: number;
@@ -34,6 +35,8 @@ export const STARTER_INVENTORY: FoodInventory = {
   cookie: 1,
   gateau: 1,
 };
+
+export const STARTER_COINS = 150;
 
 export const GAUGE_KEYS: GaugeKey[] = ["faim", "joie", "energie", "hygiene"];
 export const TUTORIAL_ORDER: TutorialStep[] = ["caresser", "nourrir", "laver", "jouer", "fini"];
@@ -50,9 +53,14 @@ export function ensureInventory(save: PopopSave): PopopSave {
 
   return {
     ...save,
+    coins:
+      typeof save.coins === "number" && Number.isFinite(save.coins)
+        ? save.coins
+        : STARTER_COINS,
     inventory,
   };
 }
+
 
 /** Applique l'écoulement du temps. */
 export function applyElapsed(save: PopopSave, now: number, offline: boolean): PopopSave {
@@ -168,7 +176,31 @@ export function addFood(
     },
   };
 }
+/** Achète un aliment avec les pièces du joueur. */
+export function buyFood(
+  save: PopopSave,
+  food: FoodKey,
+  quantity = 1,
+): PopopSave {
+  save = ensureInventory(save);
 
+  if (!Number.isInteger(quantity) || quantity <= 0) return save;
+
+  const price = POPOP_CONFIG.foods[food].price * quantity;
+
+  if (!Number.isFinite(price) || price <= 0 || save.coins < price) {
+    return save;
+  }
+
+  return {
+    ...save,
+    coins: save.coins - price,
+    inventory: {
+      ...save.inventory,
+      [food]: save.inventory[food] + quantity,
+    },
+  };
+}
 /** Consomme un aliment et applique ses effets. */
 export function useFood(save: PopopSave, food: FoodKey): PopopSave {
   save = ensureInventory(save);
@@ -287,6 +319,7 @@ export function newSave(p: {
     health: "bien",
     xp: 0,
     remedies: 0,
+    coins: STARTER_COINS,
     inventory: { ...STARTER_INVENTORY },
     tutorial: "caresser",
     lastUpdate: p.now,
