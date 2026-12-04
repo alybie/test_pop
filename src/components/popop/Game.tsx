@@ -55,6 +55,7 @@ import {
 } from "@/lib/popop-engine";
 import { speciesSound, uiSound } from "@/lib/popop-sound";
 import { Egg } from "./Egg";
+import { Nest } from "./Nest";
 import { SPECIES, SPECIES_ORDER } from "./species";
 
 const SAVE_KEY = "popop-save-v1";
@@ -234,7 +235,7 @@ function Launch({ onPlay }: { onPlay: () => void }) {
         className="absolute inset-0 h-full w-full object-cover"
         fetchPriority="high"
       />
-<div className="relative mx-6 mb-[clamp(2rem,35vh,25rem)] rounded-3xl bg-card/65 px-4 py-3 text-center backdrop-blur-sm">
+      <div className="relative mx-6 mb-[clamp(2rem,35vh,25rem)] rounded-3xl bg-card/65 px-4 py-3 text-center backdrop-blur-sm">
         <p className="text-foreground">
           Un petit compagnon t'attend dans son œuf.
         </p>
@@ -348,9 +349,11 @@ function Refuge({ onChoose }: { onChoose: (s: Species) => void }) {
             >
               <Egg
                 species={s}
-                className={`h-28 ${sel === s ? "anim-wobble" : ""}`}
+                className={`h-28 ${sel === s ? "anim-wobble" : "anim-nest"}`}
               />
-              <div className="-mt-3 h-4 w-24 rounded-full bg-secondary" />
+              <div className="-mt-5 h-10 w-32">
+                <Nest species={s} className="h-full w-full" />
+              </div>
               <p className="mt-2 text-xs text-muted-foreground">
                 {SPECIES[s].hint}
               </p>

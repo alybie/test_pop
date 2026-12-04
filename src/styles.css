@@ -181,6 +181,13 @@
 @keyframes egg-wobble { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0,0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(30px,-60px); } }
 @keyframes appear { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes nest-settle { 0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
 .anim-idle { animation: pop-idle 3s ease-in-out infinite; }
 .anim-float { animation: pop-float 3.2s ease-in-out infinite; }
 .anim-jump { animation: pop-jump .7s ease-out 2; }
@@ -191,4 +198,16 @@
 .anim-wobble { animation: egg-wobble .5s ease-in-out; }
 .anim-zzz { animation: zzz 2s ease-out infinite; }
 .anim-appear { animation: appear .6s cubic-bezier(.3,1.6,.5,1) both; }
-@media (prefers-reduced-motion: reduce) { .anim-idle, .anim-float, .anim-zzz { animation: none; } }
+.anim-nest {
+  animation: nest-settle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-idle,
+  .anim-float,
+  .anim-zzz,
+  .anim-nest {
+    animation: none;
+  }
+}
