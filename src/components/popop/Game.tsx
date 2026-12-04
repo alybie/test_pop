@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
-import accueil from "@/assets/popop_accueil.jpg.asset.json";
+import accueil from "@/assets/accueil_pop.png";
 
 // Variantes pour le bain
 import felinBath from "@/assets/bath/felin_bath.png";
@@ -32,6 +32,7 @@ import felinSleep from "@/assets/sleep/felin_sleep.png";
 import robotSleep from "@/assets/sleep/robot_sleep.png";
 import dragonSleep from "@/assets/sleep/dragon_sleep.png";
 import fantomeSleep from "@/assets/sleep/fantome_sleep.png";
+
 import {
   POPOP_CONFIG,
   type ActionKey,
@@ -42,7 +43,9 @@ import {
   applyAction,
   applyElapsed,
   buyFood,
+  claimFreeCookie,
   finishMiniGame,
+  finishShopTutorial,
   levelFromXp,
   moodOf,
   newSave,
@@ -220,22 +223,24 @@ function Btn({
 }
 
 /* M0.2 — écran de lancement */
+
+/* M0.2 — écran de lancement */
 function Launch({ onPlay }: { onPlay: () => void }) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-end gap-6 pb-16">
       <img
-        src={accueil.url}
+        src={accueil}
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
         fetchPriority="high"
       />
-      <div className="relative mx-6 rounded-3xl bg-card/85 p-5 text-center backdrop-blur-sm">
-        <Logo className="text-6xl" />
-        <p className="mt-2 text-foreground">
-          Un petit compagnon t'attend dans son œuf. Prends-en soin, et vivez de
-          doux moments ensemble.
+<div className="relative mx-6 mb-[clamp(2rem,35vh,25rem)] rounded-3xl bg-card/65 px-4 py-3 text-center backdrop-blur-sm">
+        <p className="text-foreground">
+          Un petit compagnon t'attend dans son œuf.
         </p>
+        <p> Prends-en soin, et vivez de doux moments ensemble.</p>
       </div>
+
       <Btn onClick={onPlay} className="relative px-14 text-2xl">
         Jouer
       </Btn>
@@ -541,6 +546,7 @@ const TUTO_TEXT: Record<string, string> = {
   nourrir: "J'ai un petit creux… Touche « Nourrir ».",
   laver: "Un petit bain ? Touche « Laver ».",
   jouer: "On joue ensemble ? Touche « Jouer ».",
+  boutique: "Découvre ma boutique ! Touche « Boutique ».",
 };
 type Tab = "accueil" | "jeux" | "profil";
 
@@ -561,18 +567,21 @@ function MainScreen({
 }) {
   const [anim, setAnim] = useState<string | null>(null);
   const [fx, setFx] = useState<{
-  id: number;
-  kind: ActionKey;
-  food?: string;
-} | null>(null);
+    id: number;
+    kind: ActionKey;
+    food?: string;
+  } | null>(null);
   const [sleeping, setSleeping] = useState(false);
-const [bathing, setBathing] = useState(false);
+  const [bathing, setBathing] = useState(false);
   const [tab, setTab] = useState<Tab>("accueil");
   const [sheet, setSheet] = useState(false);
-const [foodPanel, setFoodPanel] = useState(false);
-const [shopPanel, setShopPanel] = useState(false);
+  const [foodPanel, setFoodPanel] = useState(false);
+  const [shopPanel, setShopPanel] = useState(false);
+  const [shopWelcomeVisible, setShopWelcomeVisible] = useState(false);
   const [locked, setLocked] = useState<string | null>(null);
-  const [tutoEnd, setTutoEnd] = useState(false);
+  const [discoveryStep, setDiscoveryStep] = useState<"village" | "amis" | null>(
+    null,
+  );
   const saveRef = useRef(save);
   saveRef.current = save;
 
@@ -606,67 +615,81 @@ const [shopPanel, setShopPanel] = useState(false);
 
   const mood = moodOf(save);
   const sp = SPECIES[save.species];
-const creatureImage = sleeping
-  ? SLEEP_IMAGES[save.species]
-  : bathing
-    ? BATH_IMAGES[save.species]
-    : sp.img;
+  const creatureImage = sleeping
+    ? SLEEP_IMAGES[save.species]
+    : bathing
+      ? BATH_IMAGES[save.species]
+      : sp.img;
   const level = levelFromXp(save.xp);
+  useEffect(() => {
+    if (level < 5 || save.tutorial !== "fini") return;
+
+    if (!save.villageTutorialDone) {
+      setDiscoveryStep("village");
+    } else if (!save.friendsTutorialDone) {
+      setDiscoveryStep("amis");
+    } else {
+      setDiscoveryStep(null);
+    }
+  }, [
+    level,
+    save.tutorial,
+    save.villageTutorialDone,
+    save.friendsTutorialDone,
+  ]);
   const xpInLevel =
     level >= POPOP_CONFIG.maxLevel
       ? POPOP_CONFIG.xpPerLevel
       : save.xp % POPOP_CONFIG.xpPerLevel;
 
-const act = (key: ActionKey) => {
-  if (sleeping) return;
-  if (save.tutorial !== "fini" && save.tutorial !== key) return;
+  const act = (key: ActionKey) => {
+    if (sleeping) return;
+    if (save.tutorial !== "fini" && save.tutorial !== key) return;
 
-  if (key === "nourrir") {
-    setFoodPanel(true);
-    return;
-  }
+    if (key === "nourrir") {
+      setFoodPanel(true);
+      return;
+    }
 
-  clearGreeting();
-  const wasTuto = save.tutorial !== "fini";
+    clearGreeting();
 
-  const run = () => {
-    const next = applyAction(saveRef.current, key);
-    commit(next);
-    if (wasTuto && next.tutorial === "fini") setTutoEnd(true);
+    const run = () => {
+      const next = applyAction(saveRef.current, key);
+      commit(next);
+    };
+
+    speciesSound(save.species, mood !== "malade");
+    setFx({ id: Date.now(), kind: key });
+
+    if (key === "dormir") {
+      setSleeping(true);
+      setTimeout(() => {
+        setSleeping(false);
+        run();
+      }, 3500);
+      return;
+    }
+
+    if (key === "laver") {
+      setBathing(true);
+      setTimeout(() => setBathing(false), 1600);
+    }
+
+    const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
+
+    if (key !== "laver") {
+      setAnim(
+        key === "jouer"
+          ? playAnims[Math.floor(Math.random() * 3)]!
+          : key === "caresser" && mood === "joyeux"
+            ? "anim-jump"
+            : "anim-eat",
+      );
+    }
+
+    setTimeout(() => setAnim(null), 1600);
+    run();
   };
-
-  speciesSound(save.species, mood !== "malade");
-  setFx({ id: Date.now(), kind: key });
-
-  if (key === "dormir") {
-    setSleeping(true);
-    setTimeout(() => {
-      setSleeping(false);
-      run();
-    }, 3500);
-    return;
-  }
-
-  if (key === "laver") {
-    setBathing(true);
-    setTimeout(() => setBathing(false), 1600);
-  }
-
-   const playAnims = ["anim-jump", "anim-spin", "anim-dance"];
-
-  if (key !== "laver") {
-    setAnim(
-      key === "jouer"
-        ? playAnims[Math.floor(Math.random() * 3)]!
-        : key === "caresser" && mood === "joyeux"
-          ? "anim-jump"
-          : "anim-eat",
-    );
-  }
-
-  setTimeout(() => setAnim(null), 1600);
-  run();
-};
 
   const feed = (food: FoodKey) => {
     if (sleeping) return;
@@ -675,41 +698,53 @@ const act = (key: ActionKey) => {
     const next = useFood(current, food);
 
     // Si le stock n'a pas diminué, aucun aliment n'a été consommé.
-        if (next.inventory[food] === current.inventory[food]) return;
-
-    const wasTuto = current.tutorial !== "fini";
+    if (next.inventory[food] === current.inventory[food]) return;
 
     clearGreeting();
     commit(next);
 
-    if (wasTuto && next.tutorial === "fini") {
-      setTutoEnd(true);
-    }
-
     setFoodPanel(false);
     speciesSound(current.species, moodOf(current) !== "malade");
     setFx({
-  id: Date.now(),
-  kind: "nourrir",
-  food: FOOD_ITEMS.find((item) => item.key === food)?.emoji,
-});
+      id: Date.now(),
+      kind: "nourrir",
+      food: FOOD_ITEMS.find((item) => item.key === food)?.emoji,
+    });
     setAnim("anim-eat");
 
     setTimeout(() => setAnim(null), 1600);
   };
-const purchaseFood = (food: FoodKey) => {
-  const current = saveRef.current;
-  const next = buyFood(current, food);
+  const purchaseFood = (food: FoodKey) => {
+    const current = saveRef.current;
+    const next = buyFood(current, food);
 
-  if (
-    next.coins === current.coins &&
-    next.inventory[food] === current.inventory[food]
-  ) {
-    return;
-  }
+    if (
+      next.coins === current.coins &&
+      next.inventory[food] === current.inventory[food]
+    ) {
+      return;
+    }
 
-  commit(next);
-};
+    commit(next);
+  };
+  const claimWelcomeCookie = () => {
+    const current = saveRef.current;
+
+    if (current.freeCookieClaimed) return;
+
+    commit(claimFreeCookie(current));
+  };
+  const openShopAfterTutorial = () => {
+    const current = saveRef.current;
+
+    if (current.tutorial === "boutique" && !current.shopTutorialDone) {
+      setShopWelcomeVisible(true);
+    } else {
+      setShopWelcomeVisible(false);
+    }
+
+    setShopPanel(true);
+  };
   const bubble =
     greeting ??
     (save.tutorial !== "fini"
@@ -818,21 +853,30 @@ const purchaseFood = (food: FoodKey) => {
           </div>
           <div className="flex flex-col justify-center gap-2 pr-3">
             {ACTIONS.map((a) => {
-              const tutoTarget = save.tutorial === a.key;
-              const dim = save.tutorial !== "fini" && !tutoTarget;
+              const tutorialActive = save.tutorial !== "fini";
+              const tutoTarget = tutorialActive && save.tutorial === a.key;
+              const dim = tutorialActive && !tutoTarget;
+
               return (
                 <button
                   key={a.key}
                   type="button"
                   onClick={() => act(a.key)}
                   disabled={dim || sleeping}
-                  className={`flex w-[72px] flex-col items-center rounded-2xl bg-card/95 py-2 text-xs font-bold shadow-soft transition active:translate-y-1 disabled:opacity-40 ${tutoTarget ? "ring-4 ring-primary animate-pulse" : ""}`}
+                  aria-current={tutoTarget ? "step" : undefined}
+                  className={`relative flex w-[72px] flex-col items-center rounded-2xl border-2 border-transparent bg-card/95 py-2 text-xs font-bold shadow-soft transition-all duration-200 active:translate-y-1 disabled:cursor-not-allowed ${
+                    sleeping
+                      ? "opacity-40"
+                      : getTutorialButtonClass(tutorialActive, tutoTarget)
+                  }`}
                 >
-                  <a.icon className="h-6 w-6 text-primary" />
-                  {a.label}
+                  <TutorialHalo active={tutoTarget} />
+                  <a.icon className="relative z-10 h-6 w-6 text-primary" />
+                  <span className="relative z-10">{a.label}</span>
                 </button>
               );
             })}
+
             {save.remedies > 0 && (
               <button
                 type="button"
@@ -865,37 +909,44 @@ const purchaseFood = (food: FoodKey) => {
       {tab === "profil" && <Profil save={save} onReset={onReset} />}
 
       {/* Navigation fixe */}
+
       <nav className="relative z-20 grid grid-cols-5 gap-1 bg-card/95 p-2 shadow-soft">
         <NavBtn
           label="Accueil"
           icon={Home}
           active={tab === "accueil"}
+          tutorialActive={save.tutorial !== "fini"}
           onClick={() => setTab("accueil")}
         />
         <NavBtn
           label="Village"
           icon={Map}
           locked
-          onClick={() =>
-            setLocked("Le village se débloquera plus tard dans l'aventure.")
-          }
+          tutorialActive={save.tutorial !== "fini"}
+          onClick={() => setLocked("Le village se débloquera au niveau 5.")}
         />
         <NavBtn
-  label="Boutique"
-  icon={Store}
-  active={shopPanel}
-  onClick={() => setShopPanel(true)}
-/>
+          label="Boutique"
+          icon={Store}
+          active={shopPanel}
+          tutorialActive={save.tutorial !== "fini"}
+          tutorialTarget={
+            save.tutorial === "boutique" && !save.shopTutorialDone
+          }
+          onClick={openShopAfterTutorial}
+        />
         <NavBtn
           label="Jeux"
           icon={Joystick}
           active={tab === "jeux"}
+          tutorialActive={save.tutorial !== "fini"}
           onClick={() => setTab("jeux")}
         />
         <NavBtn
           label="Profil"
           icon={User}
           active={tab === "profil"}
+          tutorialActive={save.tutorial !== "fini"}
           onClick={() => setTab("profil")}
         />
       </nav>
@@ -950,19 +1001,48 @@ const purchaseFood = (food: FoodKey) => {
           </div>
         </Modal>
       )}
+
       {shopPanel && (
-        <Modal onClose={() => setShopPanel(false)}>
+        <Modal
+          onClose={() => {
+            setShopPanel(false);
+            setShopWelcomeVisible(false);
+          }}
+        >
           <div className="max-h-[75vh] overflow-y-auto">
             <h3 className="text-center font-display text-2xl font-bold">
               🏪 Boutique Pop'Op
             </h3>
 
-            <div className="my-4 rounded-2xl bg-muted p-3 text-center">
-              <p className="text-sm text-muted-foreground">Tes pièces</p>
-              <p className="text-2xl font-bold">💰 {save.coins}</p>
-            </div>
+            {shopWelcomeVisible && (
+              <div className="mt-3 rounded-2xl border border-primary/30 bg-muted p-4 text-center">
+                <p className="font-bold">
+                  Bienvenue dans la boutique Pop'Op ! 🥰
+                </p>
 
-            <div className="grid grid-cols-2 gap-3">
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Tu peux acheter de délicieux aliments pour ton compagnon. Et
+                  pour commencer, voici ton cadeau de bienvenue !
+                </p>
+
+                <p className="mt-3 text-lg font-bold text-primary">
+                  🎁 {POPOP_CONFIG.tutorialRewardRemedies} remède offert !
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    commit(finishShopTutorial(saveRef.current));
+                    setShopWelcomeVisible(false);
+                  }}
+                  className="mt-4 w-full rounded-full bg-primary px-4 py-3 font-bold text-primary-foreground shadow-soft"
+                >
+                  Recevoir mon cadeau !
+                </button>
+              </div>
+            )}
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
               {FOOD_ITEMS.map((food) => {
                 const item = POPOP_CONFIG.foods[food.key];
                 const quantity = save.inventory[food.key];
@@ -998,26 +1078,68 @@ const purchaseFood = (food: FoodKey) => {
           </div>
         </Modal>
       )}
+
+      {discoveryStep && (
+        <Modal onClose={() => setDiscoveryStep(null)}>
+          {discoveryStep === "village" ? (
+            <>
+              <div className="text-center text-4xl">🏡</div>
+              <h3 className="mt-3 text-center font-display text-2xl font-bold">
+                Bienvenue au Village !
+              </h3>
+              <p className="mt-3 text-center text-sm text-muted-foreground">
+                Ton aventure s'agrandit ! Le Village se prépare à t'accueillir.
+                De petits lieux, des personnages et de nouvelles découvertes
+                viendront enrichir ton univers au fil des prochaines évolutions.
+              </p>
+              <div className="mt-5 flex justify-center">
+                <Btn
+                  onClick={() => {
+                    commit({
+                      ...saveRef.current,
+                      villageTutorialDone: true,
+                    });
+                    setDiscoveryStep("amis");
+                  }}
+                >
+                  Découvrir la suite
+                </Btn>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-center text-4xl">🤝</div>
+              <h3 className="mt-3 text-center font-display text-2xl font-bold">
+                Découvre les Amis !
+              </h3>
+              <p className="mt-3 text-center text-sm text-muted-foreground">
+                Tu pourras bientôt partager ton code ami, rendre visite aux
+                compagnons des autres joueurs, offrir des cadeaux et échanger
+                grâce à des messages prédéfinis.
+              </p>
+              <div className="mt-5 flex justify-center">
+                <Btn
+                  onClick={() => {
+                    commit({
+                      ...saveRef.current,
+                      friendsTutorialDone: true,
+                    });
+                    setDiscoveryStep(null);
+                  }}
+                >
+                  Super, c'est parti !
+                </Btn>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
       {locked && (
         <Modal onClose={() => setLocked(null)}>
           <p className="flex items-center gap-2 font-bold">
             <Lock className="h-5 w-5 shrink-0" />
             {locked}
           </p>
-        </Modal>
-      )}
-      {tutoEnd && (
-        <Modal onClose={() => setTutoEnd(false)}>
-          <p className="text-center font-display text-2xl font-bold">
-            « Notre aventure commence enfin ensemble ! »
-          </p>
-          <p className="mt-3 flex items-center justify-center gap-2 text-sm">
-            <Pill className="h-5 w-5 text-primary" /> Récompense :{" "}
-            {POPOP_CONFIG.tutorialRewardRemedies} remède offert
-          </p>
-          <div className="mt-4 flex justify-center">
-            <Btn onClick={() => setTutoEnd(false)}>Super !</Btn>
-          </div>
         </Modal>
       )}
     </div>
@@ -1058,39 +1180,76 @@ function Gauge({
   );
 }
 
+function getTutorialButtonClass(
+  tutorialActive: boolean,
+  tutorialTarget: boolean,
+  locked = false,
+) {
+  if (tutorialTarget) {
+    return "z-10 scale-105 border-4 border-white ring-4 ring-amber-400 shadow-[0_0_18px_5px_rgba(245,158,11,0.65)] opacity-100";
+  }
+
+  if (tutorialActive) {
+    return "opacity-80";
+  }
+
+  return locked ? "opacity-60" : "opacity-100";
+}
+
+function TutorialHalo({ active }: { active: boolean }) {
+  if (!active) return null;
+
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-1 rounded-[1.1rem] border-4 border-amber-400 animate-ping"
+    />
+  );
+}
+
 function NavBtn({
   label,
   icon: Icon,
   active,
   locked,
+  tutorialActive,
+  tutorialTarget,
   onClick,
 }: {
   label: string;
   icon: typeof Heart;
   active?: boolean;
   locked?: boolean;
+  tutorialActive?: boolean;
+  tutorialTarget?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex flex-col items-center rounded-2xl py-1.5 text-[11px] font-bold ${active ? "bg-primary text-primary-foreground" : locked ? "text-muted-foreground opacity-60" : "text-foreground"}`}
+      aria-current={tutorialTarget ? "step" : undefined}
+      className={`relative flex flex-col items-center rounded-2xl border-2 border-transparent py-1.5 text-[11px] font-bold transition-all duration-200 ${
+        active
+          ? "bg-primary text-primary-foreground"
+          : locked
+            ? "text-muted-foreground"
+            : "text-foreground"
+      } ${getTutorialButtonClass(
+        tutorialActive ?? false,
+        tutorialTarget ?? false,
+        locked ?? false,
+      )}`}
     >
-      <Icon className="h-5 w-5" />
-      {label}
-      {locked && <Lock className="absolute right-2 top-1 h-3 w-3" />}
+      <TutorialHalo active={tutorialTarget ?? false} />
+      <Icon className="relative z-10 h-5 w-5" />
+      <span className="relative z-10">{label}</span>
+      {locked && <Lock className="absolute right-2 top-1 z-10 h-3 w-3" />}
     </button>
   );
 }
 
-function Effects({
-  kind,
-  food,
-}: {
-  kind: ActionKey;
-  food?: string;
-}) {
+function Effects({ kind, food }: { kind: ActionKey; food?: string }) {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -1104,7 +1263,7 @@ function Effects({
     kind === "caresser"
       ? ["💗", "💕", "💗"]
       : kind === "laver"
-  	? ["💧", "🧼", "💧", "🧼"]
+        ? ["💧", "🧼", "💧", "🧼"]
         : kind === "jouer"
           ? ["✨", "⭐", "✨"]
           : [];

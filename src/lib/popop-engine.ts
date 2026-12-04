@@ -9,7 +9,13 @@ import {
 
 export type Gauges = Record<GaugeKey, number>;
 export type HealthState = "bien" | "malade" | "endormi";
-export type TutorialStep = "caresser" | "nourrir" | "laver" | "jouer" | "fini";
+export type TutorialStep =
+  | "caresser"
+  | "nourrir"
+  | "laver"
+  | "jouer"
+  | "boutique"
+  | "fini";
 
 export type FoodInventory = Record<FoodKey, number>;
 
@@ -26,6 +32,10 @@ export interface PopopSave {
   coins: number;
   inventory: FoodInventory;
   tutorial: TutorialStep;
+  shopTutorialDone: boolean;
+  villageTutorialDone: boolean;
+  friendsTutorialDone: boolean;
+freeCookieClaimed: boolean;
   lastUpdate: number;
 }
 
@@ -39,7 +49,14 @@ export const STARTER_INVENTORY: FoodInventory = {
 export const STARTER_COINS = 150;
 
 export const GAUGE_KEYS: GaugeKey[] = ["faim", "joie", "energie", "hygiene"];
-export const TUTORIAL_ORDER: TutorialStep[] = ["caresser", "nourrir", "laver", "jouer", "fini"];
+export const TUTORIAL_ORDER: TutorialStep[] = [
+  "caresser",
+  "nourrir",
+  "laver",
+  "jouer",
+  "boutique",
+  "fini",
+];
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
@@ -50,9 +67,22 @@ export function allZero(g: Gauges) {
 /** Garantit la présence d'un inventaire, y compris pour les anciennes sauvegardes. */
 export function ensureInventory(save: PopopSave): PopopSave {
   const inventory = { ...STARTER_INVENTORY, ...(save.inventory ?? {}) };
+  const shopTutorialDone = save.shopTutorialDone ?? false;
+
+  // Les anciennes parties qui avaient terminé les quatre actions
+  // mais pas encore découvert la boutique passent à cette étape.
+  const tutorial =
+    save.tutorial === "fini" && !shopTutorialDone
+      ? "boutique"
+      : save.tutorial;
 
   return {
     ...save,
+    tutorial,
+    shopTutorialDone,
+    villageTutorialDone: save.villageTutorialDone ?? false,
+    friendsTutorialDone: save.friendsTutorialDone ?? false,
+    freeCookieClaimed: save.freeCookieClaimed ?? false,
     coins:
       typeof save.coins === "number" && Number.isFinite(save.coins)
         ? save.coins
@@ -119,6 +149,21 @@ function advanceTutorial(save: PopopSave, action: ActionKey) {
 
   return { tutorial, remedies };
 }
+/** Termine le tutoriel initial après la découverte de la boutique. */
+export function finishShopTutorial(save: PopopSave): PopopSave {
+  save = ensureInventory(save);
+
+  if (save.tutorial !== "boutique" || save.shopTutorialDone) {
+    return save;
+  }
+
+  return {
+    ...save,
+    tutorial: "fini",
+    shopTutorialDone: true,
+    remedies: save.remedies + POPOP_CONFIG.tutorialRewardRemedies,
+  };
+}
 
 /** Actions classiques : caresser, laver, jouer, dormir et nourrir (ancienne action). */
 export function applyAction(save: PopopSave, action: ActionKey): PopopSave {
@@ -176,6 +221,23 @@ export function addFood(
     },
   };
 }
+
+/** Offre le cookie de bienvenue une seule fois. */
+export function claimFreeCookie(save: PopopSave): PopopSave {
+  save = ensureInventory(save);
+
+  if (save.freeCookieClaimed) return save;
+
+  return {
+    ...save,
+    freeCookieClaimed: true,
+    inventory: {
+      ...save.inventory,
+      cookie: save.inventory.cookie + 1,
+    },
+  };
+}
+
 /** Achète un aliment avec les pièces du joueur. */
 export function buyFood(
   save: PopopSave,
@@ -322,6 +384,10 @@ export function newSave(p: {
     coins: STARTER_COINS,
     inventory: { ...STARTER_INVENTORY },
     tutorial: "caresser",
+    shopTutorialDone: false,
+    villageTutorialDone: false,
+    friendsTutorialDone: false,
+freeCookieClaimed: false,
     lastUpdate: p.now,
   };
 }
