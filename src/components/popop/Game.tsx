@@ -1366,7 +1366,7 @@ function MiniGame({
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setTime((v) => v - 1), 1000);
-    const s = setInterval(() => setStar(Math.floor(Math.random() * 9)), 750);
+    const s = setInterval(() => setStar(Math.floor(Math.random() * 9)), 550);
     return () => {
       clearInterval(t);
       clearInterval(s);
