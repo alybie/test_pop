@@ -37,6 +37,7 @@ export interface PopopSave {
   friendsTutorialDone: boolean;
   freeCookieClaimed: boolean;
   lastUpdate: number;
+  sleepingSince: number | null;
 }
 
 export const STARTER_INVENTORY: FoodInventory = {
@@ -76,6 +77,10 @@ export function ensureInventory(save: PopopSave): PopopSave {
 
   return {
     ...save,
+     sleepingSince:
+    typeof save.sleepingSince === "number" && Number.isFinite(save.sleepingSince)
+      ? save.sleepingSince
+      : null,
     version: 2,
     profileXp:
       typeof save.profileXp === "number" && Number.isFinite(save.profileXp)
@@ -117,7 +122,42 @@ export function applyElapsed(
 
   const ms = Math.max(0, now - save.lastUpdate);
   const hours = ms / 3_600_000;
+  const factor = offline ? POPOP_CONFIG.offlineDecayFactor : 1;
+  const gauges = { ...save.gauges };
 
+  // Récupération d'énergie pendant le sommeil
+  if (save.sleepingSince !== null) {
+    gauges.energie = clamp(
+      gauges.energie +
+        (ms / 60_000) * POPOP_CONFIG.sleepEnergyPerMinute,
+    );
+
+    // Les autres jauges continuent de diminuer
+    for (const k of GAUGE_KEYS) {
+      if (k === "energie") continue;
+
+      gauges[k] = clamp(
+        gauges[k] - POPOP_CONFIG.decayPerHour[k] * hours * factor,
+      );
+    }
+
+    const health: HealthState =
+      save.health === "malade" || allZero(gauges)
+        ? "malade"
+        : save.health === "endormi"
+          ? "bien"
+          : save.health;
+
+    return {
+      ...save,
+      gauges,
+      health,
+      sleepingSince: gauges.energie >= 100 ? null : save.sleepingSince,
+      lastUpdate: now,
+    };
+  }
+
+  // Gestion d'une absence prolongée
   if (offline && hours >= POPOP_CONFIG.sleepAfterAbsenceHours) {
     const v = POPOP_CONFIG.wakeUpGaugeValue;
     return {
@@ -128,9 +168,7 @@ export function applyElapsed(
     };
   }
 
-  const factor = offline ? POPOP_CONFIG.offlineDecayFactor : 1;
-  const gauges = { ...save.gauges };
-
+  // Décroissance normale des jauges
   for (const k of GAUGE_KEYS) {
     gauges[k] = clamp(
       gauges[k] - POPOP_CONFIG.decayPerHour[k] * hours * factor,
@@ -188,9 +226,44 @@ export function finishShopTutorial(save: PopopSave): PopopSave {
   };
 }
 
+/** Démarre le sommeil et enregistre son heure de début. */
+export function startSleep(save: PopopSave, now: number): PopopSave {
+  save = ensureInventory(save);
+
+  if (save.sleepingSince !== null) return save;
+
+  if (save.gauges.energie >= 100) {
+    return { ...save, sleepingSince: null, lastUpdate: now };
+  }
+
+  return {
+    ...save,
+    sleepingSince: now,
+    lastUpdate: now,
+  };
+}
+
+
+/** Réveille le Pop'op et conserve l'énergie récupérée. */
+export function wakeSleep(save: PopopSave, now: number): PopopSave {
+  save = ensureInventory(save);
+
+  if (save.sleepingSince === null) return save;
+
+  const updated = applyElapsed(save, now, false);
+
+  return {
+    ...updated,
+    sleepingSince: null,
+    lastUpdate: now,
+  };
+}
+
 /** Actions classiques : caresser, laver, jouer, dormir et nourrir (ancienne action). */
 export function applyAction(save: PopopSave, action: ActionKey): PopopSave {
   save = ensureInventory(save);
+  if (action === "dormir") return save;
+ 
 
   const gains = POPOP_CONFIG.actionGains[action] as Partial<Gauges>;
   const factor = save.health === "malade" ? POPOP_CONFIG.sickGainFactor : 1;
@@ -409,6 +482,7 @@ export function newSave(p: {
     friendsTutorialDone: false,
     freeCookieClaimed: false,
     lastUpdate: p.now,
+    sleepingSince: null,
   };
 }
 

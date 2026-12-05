@@ -43,6 +43,8 @@ import {
 import {
   applyAction,
   applyElapsed,
+  startSleep,
+  wakeSleep,
   buyFood,
   claimFreeCookie,
   finishMiniGame,
@@ -576,7 +578,7 @@ function MainScreen({
     kind: ActionKey;
     food?: string;
   } | null>(null);
-  const [sleeping, setSleeping] = useState(false);
+  const sleeping = save.sleepingSince !== null;
   const [bathing, setBathing] = useState(false);
   const [tab, setTab] = useState<Tab>("accueil");
   const [sheet, setSheet] = useState(false);
@@ -643,10 +645,14 @@ function MainScreen({
     save.villageTutorialDone,
     save.friendsTutorialDone,
   ]);
-    const profileXpInLevel =
-    save.profileXp % POPOP_CONFIG.profileXpPerLevel;
+  const profileXpInLevel = save.profileXp % POPOP_CONFIG.profileXpPerLevel;
 
   const act = (key: ActionKey) => {
+    if (key === "dormir" && sleeping) {
+      commit(wakeSleep(saveRef.current, Date.now()));
+      return;
+    }
+
     if (sleeping) return;
     if (save.tutorial !== "fini" && save.tutorial !== key) return;
 
@@ -665,12 +671,9 @@ function MainScreen({
     speciesSound(save.species, mood !== "malade");
     setFx({ id: Date.now(), kind: key });
 
+    // Le sommeil est maintenant enregistré dans la sauvegarde
     if (key === "dormir") {
-      setSleeping(true);
-      setTimeout(() => {
-        setSleeping(false);
-        run();
-      }, 3500);
+      commit(startSleep(saveRef.current, Date.now()));
       return;
     }
 
@@ -779,7 +782,7 @@ function MainScreen({
 
       {/* Haut : 4 jauges + niveau */}
       <header className="relative z-20 space-y-2 p-3">
-                       <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <Logo className="text-3xl" />
 
           <div className="ml-auto flex min-w-0 items-center gap-1">
@@ -787,9 +790,7 @@ function MainScreen({
             <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-card/90 px-2 py-1 shadow-soft">
               <Star className="h-4 w-4 fill-secondary text-secondary-foreground" />
 
-              <span className="text-xs font-bold">
-                Niv. {profileLevel}
-              </span>
+              <span className="text-xs font-bold">Niv. {profileLevel}</span>
 
               <div className="h-2 w-10 overflow-hidden rounded-full bg-muted">
                 <div
@@ -843,18 +844,18 @@ function MainScreen({
               </div>
             )}
             <button
-  type="button"
-  onClick={() => setSheet(true)}
-  className="flex flex-col items-center rounded-full bg-primary px-4 py-1.5 font-display font-bold text-primary-foreground shadow-soft"
-  aria-label="Fiche d'identité"
->
-  <span className="text-[10px] leading-none opacity-80">
-    Nv. {level}
-  </span>
-  <span className="flex items-center gap-1 text-lg leading-tight">
-    {save.name} <IdCard className="h-4 w-4" />
-  </span>
-</button>
+              type="button"
+              onClick={() => setSheet(true)}
+              className="flex flex-col items-center rounded-full bg-primary px-4 py-1.5 font-display font-bold text-primary-foreground shadow-soft"
+              aria-label="Fiche d'identité"
+            >
+              <span className="text-[10px] leading-none opacity-80">
+                Nv. {level}
+              </span>
+              <span className="flex items-center gap-1 text-lg leading-tight">
+                {save.name} <IdCard className="h-4 w-4" />
+              </span>
+            </button>
             <div className="relative mt-1 h-[38vh] max-h-72 w-full">
               <img
                 src={creatureImage}
@@ -885,17 +886,19 @@ function MainScreen({
                   key={a.key}
                   type="button"
                   onClick={() => act(a.key)}
-                  disabled={dim || sleeping}
+                  disabled={dim || (sleeping && a.key !== "dormir")}
                   aria-current={tutoTarget ? "step" : undefined}
                   className={`relative flex w-[72px] flex-col items-center rounded-2xl border-2 border-transparent bg-card/95 py-2 text-xs font-bold shadow-soft transition-all duration-200 active:translate-y-1 disabled:cursor-not-allowed ${
-                    sleeping
+                    sleeping && a.key !== "dormir"
                       ? "opacity-40"
                       : getTutorialButtonClass(tutorialActive, tutoTarget)
                   }`}
                 >
                   <TutorialHalo active={tutoTarget} />
                   <a.icon className="relative z-10 h-6 w-6 text-primary" />
-                  <span className="relative z-10">{a.label}</span>
+                  <span className="relative z-10">
+                    {sleeping && a.key === "dormir" ? "Réveiller" : a.label}
+                  </span>
                 </button>
               );
             })}
@@ -903,12 +906,13 @@ function MainScreen({
             {save.remedies > 0 && (
               <button
                 type="button"
+                disabled={sleeping}
                 onClick={() => {
                   commit(giveRemedy(save));
                   speciesSound(save.species);
                   setFx({ id: Date.now(), kind: "caresser" });
                 }}
-                className="relative flex w-[72px] flex-col items-center rounded-2xl bg-accent py-2 text-xs font-bold text-accent-foreground shadow-soft"
+                className="relative flex w-[72px] flex-col items-center rounded-2xl bg-accent py-2 text-xs font-bold text-accent-foreground shadow-soft disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Pill className="h-6 w-6" />
                 Remède
@@ -977,16 +981,45 @@ function MainScreen({
       {sheet && (
         <Modal onClose={() => setSheet(false)}>
           <img src={sp.img} alt="" className="mx-auto h-32 object-contain" />
+
           <h3 className="mt-2 text-center font-display text-2xl font-bold">
             {save.name}
           </h3>
-          <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <dt className="text-muted-foreground">Espèce</dt>
-            <dd className="font-bold">{sp.label}</dd>
-            <dt className="text-muted-foreground">Stade de vie</dt>
-            <dd className="font-bold">Bébé</dd>
+
+          <dl className="mt-3 grid grid-cols-2 gap-x-2 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Niveau</dt>
-            <dd className="font-bold">{level}</dd>
+
+            <dd className="min-w-0">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold">Nv. {level}</span>
+
+                <span className="text-muted-foreground">
+                  {level >= POPOP_CONFIG.maxLevel
+                    ? "MAX"
+                    : `${save.xp % POPOP_CONFIG.xpPerLevel}/${POPOP_CONFIG.xpPerLevel} XP`}
+                </span>
+              </div>
+
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{
+                    width: `${
+                      level >= POPOP_CONFIG.maxLevel
+                        ? 100
+                        : save.xp % POPOP_CONFIG.xpPerLevel
+                    }%`,
+                  }}
+                />
+              </div>
+            </dd>
+            <dt className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <span className="shrink-0">Espèce</span>
+            </dt>
+            <dd className="min-w-0 font-bold">{sp.label}</dd>
+
+            <dt className="text-muted-foreground">Stade de vie</dt>
+            <dd className="min-w-0 font-bold">Bébé</dd>
           </dl>
         </Modal>
       )}
