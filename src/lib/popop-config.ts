@@ -57,6 +57,13 @@
     lowThreshold: 25,
     tutorialStartGauges: { faim: 55, joie: 55, energie: 70, hygiene: 55 },
     xp: { facile: 5, moyenne: 15, forte: 40 },
+    miniGameRewards: {
+  baseXp: 12,
+  baseCoins: 8,
+  minBonus: 0.25,
+  maxBonus: 0.40,
+  maxCoinsPerGame: 12,
+},
   xpPerLevel: 100,
   profileXpPerLevel: 100,
   maxLevel: 20,

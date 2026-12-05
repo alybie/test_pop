@@ -926,8 +926,8 @@ function MainScreen({
       )}
       {tab === "jeux" && (
         <MiniGame
-          onEnd={(score) => {
-            commit(finishMiniGame(saveRef.current, score));
+          onEnd={(score, performance) => {
+            commit(finishMiniGame(saveRef.current, score, performance));
             setTab("accueil");
           }}
           disabled={save.tutorial !== "fini"}
@@ -1350,28 +1350,100 @@ function Effects({ kind, food }: { kind: ActionKey; food?: string }) {
   );
 }
 
-/* Onglet Jeux — un mini-jeu dès le début */
 function MiniGame({
   onEnd,
   disabled,
 }: {
-  onEnd: (score: number) => void;
+  onEnd: (score: number, performance: number) => void;
   disabled: boolean;
+}) {
+  const [selectedGame, setSelectedGame] = useState<"menu" | "stars" | "pairs">(
+    "menu",
+  );
+
+  if (disabled) {
+    return (
+      <main className="relative z-20 flex flex-1 items-center justify-center p-5">
+        <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+          <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Termine d'abord les premiers soins sur l'accueil.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (selectedGame === "stars") {
+    return <PluieEtoiles onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
+  }
+
+  if (selectedGame === "pairs") {
+    return <PetitesPaires onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
+  }
+
+  return (
+    <main className="relative z-20 flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+      <div className="rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+        <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Choisis ton jeu et amuse-toi avec ton Pop'Op !
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSelectedGame("stars")}
+        className="rounded-3xl bg-card/95 p-5 text-left shadow-soft transition-transform hover:scale-[1.02]"
+      >
+        <span className="text-4xl">⭐</span>
+        <h3 className="mt-2 font-display text-xl font-bold">Pluie d'étoiles</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Attrape un maximum d'étoiles en 20 secondes !
+        </p>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setSelectedGame("pairs")}
+        className="rounded-3xl bg-card/95 p-5 text-left shadow-soft transition-transform hover:scale-[1.02]"
+      >
+        <span className="text-4xl">🧠</span>
+        <h3 className="mt-2 font-display text-xl font-bold">Petites paires</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Retrouve toutes les paires de cartes et fais travailler ta mémoire !
+        </p>
+      </button>
+    </main>
+  );
+}
+
+function PluieEtoiles({
+  onEnd,
+  onBack,
+}: {
+  onEnd: (score: number, performance: number) => void;
+  onBack: () => void;
 }) {
   const [running, setRunning] = useState(false);
   const [time, setTime] = useState(20);
   const [score, setScore] = useState(0);
   const [star, setStar] = useState<number | null>(null);
   const [done, setDone] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+
   useEffect(() => {
     if (!running) return;
+
     const t = setInterval(() => setTime((v) => v - 1), 1000);
     const s = setInterval(() => setStar(Math.floor(Math.random() * 9)), 600);
+
     return () => {
       clearInterval(t);
       clearInterval(s);
     };
   }, [running]);
+
   useEffect(() => {
     if (running && time <= 0) {
       setRunning(false);
@@ -1379,15 +1451,21 @@ function MiniGame({
       setDone(true);
     }
   }, [time, running]);
+
   return (
     <main className="relative z-20 flex flex-1 flex-col items-center justify-center gap-4 p-5">
+      <button
+        type="button"
+        onClick={onBack}
+        className="self-start text-sm font-bold text-muted-foreground"
+      >
+        ← Tous les mini-jeux
+      </button>
+
       <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
-        {disabled ? (
-          <p className="text-sm text-muted-foreground">
-            Termine d'abord les premiers soins sur l'accueil.
-          </p>
-        ) : !running && !done ? (
+
+        {!running && !done ? (
           <>
             <p className="text-sm text-muted-foreground">
               Attrape un maximum d'étoiles en 20 secondes !
@@ -1396,6 +1474,7 @@ function MiniGame({
               className="mt-3"
               onClick={() => {
                 setScore(0);
+                setAttempts(0);
                 setTime(20);
                 setRunning(true);
               }}
@@ -1410,12 +1489,25 @@ function MiniGame({
         ) : (
           <>
             <p className="font-bold">Bravo ! {score} étoiles attrapées.</p>
-            <Btn className="mt-3" onClick={() => onEnd(score)}>
+            <Btn
+              className="mt-3"
+              onClick={() => {
+                const accuracy = attempts > 0 ? score / attempts : 0;
+                const scoreRatio = Math.min(score / 15, 1);
+
+                const performance = Math.round(
+                  (scoreRatio * 0.65 + accuracy * 0.35) * 100,
+                );
+
+                onEnd(score, performance);
+              }}
+            >
               Retour au compagnon
             </Btn>
           </>
         )}
       </div>
+
       {running && (
         <div className="grid w-full grid-cols-3 gap-3">
           {Array.from({ length: 9 }, (_, i) => (
@@ -1424,6 +1516,8 @@ function MiniGame({
               type="button"
               aria-label={star === i ? "Étoile" : "Case vide"}
               onClick={() => {
+                setAttempts((a) => a + 1);
+
                 if (star === i) {
                   setScore((s) => s + 1);
                   setStar(null);
@@ -1443,6 +1537,181 @@ function MiniGame({
   );
 }
 
+function PetitesPaires({
+  onEnd,
+  onBack,
+}: {
+  onEnd: (score: number, performance: number) => void;
+  onBack: () => void;
+}) {
+  const [difficulty, setDifficulty] = useState(3);
+  const [cards, setCards] = useState<string[]>([]);
+  const [flipped, setFlipped] = useState<number[]>([]);
+  const [matched, setMatched] = useState<number[]>([]);
+  const [attempts, setAttempts] = useState(0);
+  const [checking, setChecking] = useState(false);
+
+  const finished = cards.length > 0 && matched.length === cards.length;
+
+  function startGame() {
+    const symbols = ["🍓", "🍎", "🍪", "🎂", "🐱", "🤖", "🐉", "👻"];
+    const deck = [...symbols.slice(0, difficulty), ...symbols.slice(0, difficulty)];
+
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+
+    setCards(deck);
+    setFlipped([]);
+    setMatched([]);
+    setAttempts(0);
+    setChecking(false);
+  }
+
+  function flipCard(index: number) {
+    if (
+      checking ||
+      flipped.includes(index) ||
+      matched.includes(index) ||
+      finished
+    ) {
+      return;
+    }
+
+    if (flipped.length === 0) {
+      setFlipped([index]);
+      return;
+    }
+
+    const firstIndex = flipped[0];
+    const nextFlipped = [firstIndex, index];
+
+    setFlipped(nextFlipped);
+    setAttempts((value) => value + 1);
+    setChecking(true);
+
+    if (cards[firstIndex] === cards[index]) {
+      setMatched((current) => [...current, ...nextFlipped]);
+      setFlipped([]);
+      setChecking(false);
+      uiSound();
+    } else {
+      window.setTimeout(() => {
+        setFlipped([]);
+        setChecking(false);
+      }, 750);
+    }
+  }
+
+  return (
+    <main className="relative z-20 flex flex-1 flex-col items-center gap-4 overflow-y-auto p-5">
+      <button
+        type="button"
+        onClick={onBack}
+        className="self-start text-sm font-bold text-muted-foreground"
+      >
+        ← Tous les mini-jeux
+      </button>
+
+      <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+        <h2 className="font-display text-2xl font-bold">Petites paires</h2>
+
+        {cards.length === 0 ? (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Choisis ton niveau pour commencer.
+            </p>
+
+            <div className="mt-4 flex justify-center gap-2">
+              {[3, 6, 8].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setDifficulty(count)}
+                  className={`rounded-2xl px-4 py-2 text-sm font-bold ${
+                    difficulty === count
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary/60"
+                  }`}
+                >
+                  {count === 3 ? "Facile" : count === 6 ? "Moyen" : "Difficile"}
+                </button>
+              ))}
+            </div>
+
+            <p className="mt-3 text-xs text-muted-foreground">
+              {difficulty} paires · {difficulty * 2} cartes
+            </p>
+
+            <Btn className="mt-3" onClick={startGame}>
+              Commencer
+            </Btn>
+          </>
+        ) : finished ? (
+          <>
+            <p className="mt-2 font-bold">
+              Bravo ! Toutes les paires sont retrouvées 🎉
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {attempts} tentatives pour retrouver {difficulty} paires.
+            </p>
+            <Btn
+              className="mt-3"
+              onClick={() => {
+                const performance = Math.round(
+                  Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      100 - ((attempts - difficulty) / (difficulty * 3)) * 100,
+                    ),
+                  ),
+                );
+
+                onEnd(difficulty, performance);
+              }}
+            >
+              Récupérer mes récompenses
+            </Btn>
+          </>
+        ) : (
+          <div className="mt-2 flex justify-center gap-5 text-sm font-bold">
+            <span>🧠 {difficulty} paires</span>
+            <span>🔄 {attempts} tentatives</span>
+          </div>
+        )}
+      </div>
+
+      {cards.length > 0 && (
+        <div className="grid w-full grid-cols-3 gap-3 sm:grid-cols-4">
+          {cards.map((symbol, index) => {
+            const isVisible = flipped.includes(index) || matched.includes(index);
+
+            return (
+              <button
+                key={index}
+                type="button"
+                aria-label={isVisible ? symbol : "Carte cachée"}
+                disabled={matched.includes(index) || checking || finished}
+                onClick={() => flipCard(index)}
+                className={`flex aspect-square items-center justify-center rounded-2xl text-3xl shadow-soft transition-all ${
+                  matched.includes(index)
+                    ? "bg-primary/20"
+                    : isVisible
+                      ? "bg-card"
+                      : "bg-secondary/80"
+                }`}
+              >
+                {isVisible ? symbol : "❔"}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </main>
+  );
+}
 function Profil({ save, onReset }: { save: PopopSave; onReset: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (

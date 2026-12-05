@@ -486,19 +486,44 @@ export function newSave(p: {
   };
 }
 
-/** Fin d'un mini-jeu : un peu de joie, un peu de fatigue, XP moyenne. */
-export function finishMiniGame(save: PopopSave, score: number): PopopSave {
+/** Termine un mini-jeu et attribue les récompenses selon la performance. */
+export function finishMiniGame(
+  save: PopopSave,
+  score: number,
+  performance: number,
+): PopopSave {
   save = ensureInventory(save);
+
+  const safeScore = Number.isFinite(score) ? Math.max(0, score) : 0;
+  const safePerformance = Number.isFinite(performance)
+    ? Math.max(0, Math.min(100, performance))
+    : 0;
+
+  const rewards = POPOP_CONFIG.miniGameRewards;
+
+  // Bonus progressif entre 25 et 40 %
+  const bonus =
+    rewards.minBonus +
+    (safePerformance / 100) * (rewards.maxBonus - rewards.minBonus);
+
+  const xpReward = Math.round(rewards.baseXp * (1 + bonus));
+  const coinsReward = Math.min(
+    rewards.maxCoinsPerGame,
+    Math.round(rewards.baseCoins * (1 + bonus)),
+  );
+
   const gauges = {
     ...save.gauges,
-    joie: clamp(save.gauges.joie + Math.min(20, 5 + score)),
+    joie: clamp(save.gauges.joie + Math.min(20, 5 + safeScore)),
     energie: clamp(save.gauges.energie - 5),
   };
 
+  // awardXp attribue aussi automatiquement 80 % de l'XP au profil.
+  const rewardedSave = awardXp(save, xpReward);
+
   return {
-    ...save,
+    ...rewardedSave,
     gauges,
-    xp: save.xp + POPOP_CONFIG.xp.moyenne,
-profileXp: save.profileXp + Math.round(POPOP_CONFIG.xp.moyenne * 0.8),
+    coins: rewardedSave.coins + coinsReward,
   };
 }
