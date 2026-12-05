@@ -1,4 +1,3 @@
-
 import {
   POPOP_CONFIG,
   type ActionKey,
@@ -20,7 +19,7 @@ export type TutorialStep =
 export type FoodInventory = Record<FoodKey, number>;
 
 export interface PopopSave {
-  version: 1;
+  version: 2;
   mode: "invite";
   birthYear: number;
   species: Species;
@@ -28,6 +27,7 @@ export interface PopopSave {
   gauges: Gauges;
   health: HealthState;
   xp: number;
+  profileXp: number;
   remedies: number;
   coins: number;
   inventory: FoodInventory;
@@ -35,7 +35,7 @@ export interface PopopSave {
   shopTutorialDone: boolean;
   villageTutorialDone: boolean;
   friendsTutorialDone: boolean;
-freeCookieClaimed: boolean;
+  freeCookieClaimed: boolean;
   lastUpdate: number;
 }
 
@@ -72,12 +72,15 @@ export function ensureInventory(save: PopopSave): PopopSave {
   // Les anciennes parties qui avaient terminé les quatre actions
   // mais pas encore découvert la boutique passent à cette étape.
   const tutorial =
-    save.tutorial === "fini" && !shopTutorialDone
-      ? "boutique"
-      : save.tutorial;
+    save.tutorial === "fini" && !shopTutorialDone ? "boutique" : save.tutorial;
 
   return {
     ...save,
+    version: 2,
+    profileXp:
+      typeof save.profileXp === "number" && Number.isFinite(save.profileXp)
+        ? save.profileXp
+        : 0,
     tutorial,
     shopTutorialDone,
     villageTutorialDone: save.villageTutorialDone ?? false,
@@ -91,9 +94,25 @@ export function ensureInventory(save: PopopSave): PopopSave {
   };
 }
 
+/** Attribue l'XP au compagnon et 80 % au profil. */
+export function awardXp(save: PopopSave, amount: number): PopopSave {
+  save = ensureInventory(save);
+
+  const profileGain = Math.round(amount * 0.8);
+
+  return {
+    ...save,
+    xp: save.xp + amount,
+    profileXp: save.profileXp + profileGain,
+  };
+}
 
 /** Applique l'écoulement du temps. */
-export function applyElapsed(save: PopopSave, now: number, offline: boolean): PopopSave {
+export function applyElapsed(
+  save: PopopSave,
+  now: number,
+  offline: boolean,
+): PopopSave {
   save = ensureInventory(save);
 
   const ms = Math.max(0, now - save.lastUpdate);
@@ -131,14 +150,18 @@ export function levelFromXp(xp: number) {
   );
 }
 
+/** Calcule le niveau permanent du profil, sans plafond. */
+export function levelFromProfileXp(profileXp: number) {
+  return 1 + Math.floor(profileXp / POPOP_CONFIG.profileXpPerLevel);
+}
+
 /** Fait avancer le tutoriel et attribue sa récompense éventuelle. */
 function advanceTutorial(save: PopopSave, action: ActionKey) {
   let tutorial = save.tutorial;
   let remedies = save.remedies;
 
   if (tutorial === action) {
-    const next =
-      TUTORIAL_ORDER[TUTORIAL_ORDER.indexOf(tutorial) + 1] ?? "fini";
+    const next = TUTORIAL_ORDER[TUTORIAL_ORDER.indexOf(tutorial) + 1] ?? "fini";
 
     tutorial = next;
 
@@ -181,8 +204,7 @@ export function applyAction(save: PopopSave, action: ActionKey): PopopSave {
     }
   }
 
-  let health: HealthState =
-    save.health === "endormi" ? "bien" : save.health;
+  let health: HealthState = save.health === "endormi" ? "bien" : save.health;
 
   if (
     health === "malade" &&
@@ -200,6 +222,7 @@ export function applyAction(save: PopopSave, action: ActionKey): PopopSave {
     tutorial,
     remedies,
     xp: save.xp + POPOP_CONFIG.xp.facile,
+profileXp: save.profileXp + Math.round(POPOP_CONFIG.xp.facile * 0.8),
   };
 }
 
@@ -271,8 +294,7 @@ export function useFood(save: PopopSave, food: FoodKey): PopopSave {
 
   const item = POPOP_CONFIG.foods[food];
   const favorite = POPOP_CONFIG.foodPreferences[save.species];
-  const factor =
-    save.health === "malade" ? POPOP_CONFIG.sickGainFactor : 1;
+  const factor = save.health === "malade" ? POPOP_CONFIG.sickGainFactor : 1;
 
   const gauges = { ...save.gauges };
 
@@ -285,13 +307,10 @@ export function useFood(save: PopopSave, food: FoodKey): PopopSave {
   }
 
   if (food === favorite) {
-    gauges.joie = clamp(
-      gauges.joie + POPOP_CONFIG.favoriteFoodBonus * factor,
-    );
+    gauges.joie = clamp(gauges.joie + POPOP_CONFIG.favoriteFoodBonus * factor);
   }
 
-  let health: HealthState =
-    save.health === "endormi" ? "bien" : save.health;
+  let health: HealthState = save.health === "endormi" ? "bien" : save.health;
 
   if (
     health === "malade" &&
@@ -313,6 +332,7 @@ export function useFood(save: PopopSave, food: FoodKey): PopopSave {
     tutorial,
     remedies,
     xp: save.xp + POPOP_CONFIG.xp.facile,
+profileXp: save.profileXp + Math.round(POPOP_CONFIG.xp.facile * 0.8),
   };
 }
 
@@ -337,7 +357,7 @@ export function useRemedy(save: PopopSave): PopopSave {
 }
 
 export function addXp(save: PopopSave, amount: number): PopopSave {
-  return { ...save, xp: save.xp + amount };
+  return awardXp(save, amount);
 }
 
 export type Mood =
@@ -359,8 +379,7 @@ export function moodOf(save: PopopSave): Mood {
   if (low >= 2) return "triste";
   if (save.gauges.energie < POPOP_CONFIG.lowThreshold) return "fatigue";
 
-  const avg =
-    GAUGE_KEYS.reduce((s, k) => s + save.gauges[k], 0) / 4;
+  const avg = GAUGE_KEYS.reduce((s, k) => s + save.gauges[k], 0) / 4;
 
   return avg >= 70 ? "joyeux" : "content";
 }
@@ -372,7 +391,7 @@ export function newSave(p: {
   now: number;
 }): PopopSave {
   return {
-    version: 1,
+    version: 2,
     mode: "invite",
     birthYear: p.birthYear,
     species: p.species,
@@ -380,6 +399,7 @@ export function newSave(p: {
     gauges: { ...POPOP_CONFIG.tutorialStartGauges },
     health: "bien",
     xp: 0,
+    profileXp: 0,
     remedies: 0,
     coins: STARTER_COINS,
     inventory: { ...STARTER_INVENTORY },
@@ -387,16 +407,14 @@ export function newSave(p: {
     shopTutorialDone: false,
     villageTutorialDone: false,
     friendsTutorialDone: false,
-freeCookieClaimed: false,
+    freeCookieClaimed: false,
     lastUpdate: p.now,
   };
 }
 
 /** Fin d'un mini-jeu : un peu de joie, un peu de fatigue, XP moyenne. */
-export function finishMiniGame(
-  save: PopopSave,
-  score: number,
-): PopopSave {
+export function finishMiniGame(save: PopopSave, score: number): PopopSave {
+  save = ensureInventory(save);
   const gauges = {
     ...save.gauges,
     joie: clamp(save.gauges.joie + Math.min(20, 5 + score)),
@@ -407,5 +425,6 @@ export function finishMiniGame(
     ...save,
     gauges,
     xp: save.xp + POPOP_CONFIG.xp.moyenne,
+profileXp: save.profileXp + Math.round(POPOP_CONFIG.xp.moyenne * 0.8),
   };
 }

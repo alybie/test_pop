@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, applyElapsed, newSave, useRemedy } from "../lib/popop-engine";
+import {
+  applyAction,
+  applyElapsed,
+  finishShopTutorial,
+  newSave,
+  useRemedy,
+} from "../lib/popop-engine";
 
 const H = 3_600_000;
 const base = () => newSave({ birthYear: 2000, species: "felin", name: "Mochi", now: 0 });
@@ -32,10 +38,20 @@ describe("Pop'Op M0.6", () => {
     expect(r.health).toBe("endormi");
     expect(r.xp).toBe(250);
   });
-  it("le tutoriel se termine par une récompense", () => {
-    let s = base();
-    for (const a of ["caresser", "nourrir", "laver", "jouer"] as const) s = applyAction(s, a);
-    expect(s.tutorial).toBe("fini");
-    expect(s.remedies).toBe(1);
-  });
+it("le tutoriel se termine par une récompense après la boutique", () => {
+  let s = base();
+
+  for (const a of ["caresser", "nourrir", "laver", "jouer"] as const) {
+    s = applyAction(s, a);
+  }
+
+  expect(s.tutorial).toBe("boutique");
+  expect(s.remedies).toBe(0);
+
+  s = finishShopTutorial(s);
+
+  expect(s.tutorial).toBe("fini");
+  expect(s.shopTutorialDone).toBe(true);
+  expect(s.remedies).toBe(1);
+});
 });

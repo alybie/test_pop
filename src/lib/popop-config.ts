@@ -57,8 +57,9 @@ export const POPOP_CONFIG = {
   lowThreshold: 25,
   tutorialStartGauges: { faim: 55, joie: 55, energie: 70, hygiene: 55 },
   xp: { facile: 5, moyenne: 15, forte: 40 },
-  xpPerLevel: 100,
-  maxLevel: 20,
+ xpPerLevel: 100,
+profileXpPerLevel: 100,
+maxLevel: 20,
   tutorialRewardRemedies: 1,
 } as const;
 

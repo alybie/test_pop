@@ -16,6 +16,7 @@ import {
   Smile,
   Zap,
   Star,
+  Coins,
   X,
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
@@ -47,6 +48,7 @@ import {
   finishMiniGame,
   finishShopTutorial,
   levelFromXp,
+  levelFromProfileXp,
   moodOf,
   newSave,
   useRemedy as giveRemedy,
@@ -624,8 +626,9 @@ function MainScreen({
       ? BATH_IMAGES[save.species]
       : sp.img;
   const level = levelFromXp(save.xp);
+  const profileLevel = levelFromProfileXp(save.profileXp);
   useEffect(() => {
-    if (level < 5 || save.tutorial !== "fini") return;
+    if (profileLevel < 5 || save.tutorial !== "fini") return;
 
     if (!save.villageTutorialDone) {
       setDiscoveryStep("village");
@@ -635,15 +638,13 @@ function MainScreen({
       setDiscoveryStep(null);
     }
   }, [
-    level,
+    profileLevel,
     save.tutorial,
     save.villageTutorialDone,
     save.friendsTutorialDone,
   ]);
-  const xpInLevel =
-    level >= POPOP_CONFIG.maxLevel
-      ? POPOP_CONFIG.xpPerLevel
-      : save.xp % POPOP_CONFIG.xpPerLevel;
+    const profileXpInLevel =
+    save.profileXp % POPOP_CONFIG.profileXpPerLevel;
 
   const act = (key: ActionKey) => {
     if (sleeping) return;
@@ -778,16 +779,30 @@ function MainScreen({
 
       {/* Haut : 4 jauges + niveau */}
       <header className="relative z-20 space-y-2 p-3">
-        <div className="flex items-center gap-2">
+                       <div className="flex items-center gap-2">
           <Logo className="text-3xl" />
-          <div className="ml-auto flex items-center gap-2 rounded-full bg-card/90 px-3 py-1 shadow-soft">
-            <Star className="h-5 w-5 fill-secondary text-secondary-foreground" />
-            <span className="text-sm font-bold">Niv. {level}</span>
-            <div className="h-2 w-16 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full bg-primary"
-                style={{ width: `${xpInLevel}%` }}
-              />
+
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            {/* Progression permanente du joueur */}
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-card/90 px-2 py-1 shadow-soft">
+              <Star className="h-4 w-4 fill-secondary text-secondary-foreground" />
+
+              <span className="text-xs font-bold">
+                Niv. {profileLevel}
+              </span>
+
+              <div className="h-2 w-10 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-primary"
+                  style={{ width: `${profileXpInLevel}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Solde de pièces */}
+            <div className="flex shrink-0 items-center gap-1 rounded-full bg-card/90 px-2 py-1 text-xs font-bold shadow-soft">
+              💰
+              <span>{save.coins}</span>
             </div>
           </div>
         </div>
@@ -828,13 +843,18 @@ function MainScreen({
               </div>
             )}
             <button
-              type="button"
-              onClick={() => setSheet(true)}
-              className="flex items-center gap-1 rounded-full bg-primary px-4 py-1 font-display text-lg font-bold text-primary-foreground shadow-soft"
-              aria-label="Fiche d'identité"
-            >
-              {save.name} <IdCard className="h-4 w-4" />
-            </button>
+  type="button"
+  onClick={() => setSheet(true)}
+  className="flex flex-col items-center rounded-full bg-primary px-4 py-1.5 font-display font-bold text-primary-foreground shadow-soft"
+  aria-label="Fiche d'identité"
+>
+  <span className="text-[10px] leading-none opacity-80">
+    Nv. {level}
+  </span>
+  <span className="flex items-center gap-1 text-lg leading-tight">
+    {save.name} <IdCard className="h-4 w-4" />
+  </span>
+</button>
             <div className="relative mt-1 h-[38vh] max-h-72 w-full">
               <img
                 src={creatureImage}
