@@ -1684,7 +1684,11 @@ function PetitesPaires({
       </div>
 
       {cards.length > 0 && (
-        <div className="grid w-full grid-cols-3 gap-3 sm:grid-cols-4">
+        <div
+  className={`mx-auto grid w-full max-w-[560px] gap-3 ${
+    difficulty === 3 ? "grid-cols-3" : "grid-cols-4"
+  }`}
+>
           {cards.map((symbol, index) => {
             const isVisible = flipped.includes(index) || matched.includes(index);
 
