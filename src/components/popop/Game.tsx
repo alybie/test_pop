@@ -1387,7 +1387,7 @@ function MiniGame({
       <div className="rounded-3xl bg-card/95 p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Choisis ton jeu et amuse-toi avec ton Pop'Op !
+          Choisis ton jeu et amuse-toi !
         </p>
       </div>
 
@@ -1411,7 +1411,7 @@ function MiniGame({
         <span className="text-4xl">🧠</span>
         <h3 className="mt-2 font-display text-xl font-bold">Petites paires</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Retrouve toutes les paires de cartes et fais travailler ta mémoire !
+          Retrouve toutes les paires de cartes !
         </p>
       </button>
     </main>
