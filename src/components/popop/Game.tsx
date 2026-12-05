@@ -926,10 +926,10 @@ function MainScreen({
       )}
       {tab === "jeux" && (
         <MiniGame
-          onEnd={(score, performance) => {
-            commit(finishMiniGame(saveRef.current, score, performance));
-            setTab("accueil");
-          }}
+         onEnd={(score, performance, bonusXp = 0) => {
+  commit(finishMiniGame(saveRef.current, score, performance, bonusXp));
+  setTab("accueil");
+}}
           disabled={save.tutorial !== "fini"}
         />
       )}
@@ -1354,7 +1354,7 @@ function MiniGame({
   onEnd,
   disabled,
 }: {
-  onEnd: (score: number, performance: number) => void;
+  onEnd: (score: number, performance: number, bonusXp?: number) => void;
   disabled: boolean;
 }) {
   const [selectedGame, setSelectedGame] = useState<"menu" | "stars" | "pairs">(
@@ -1422,21 +1422,43 @@ function PluieEtoiles({
   onEnd,
   onBack,
 }: {
-  onEnd: (score: number, performance: number) => void;
+  onEnd: (score: number, performance: number, bonusXp?: number) => void;
   onBack: () => void;
 }) {
   const [running, setRunning] = useState(false);
   const [time, setTime] = useState(20);
   const [score, setScore] = useState(0);
-  const [star, setStar] = useState<number | null>(null);
+
+  const [star, setStar] = useState<{
+    position: number;
+    type: "yellow" | "red";
+  } | null>(null);
+
   const [done, setDone] = useState(false);
   const [attempts, setAttempts] = useState(0);
+  const [successfulHits, setSuccessfulHits] = useState(0);
+  const [bonusXp, setBonusXp] = useState(0);
+
+  const streakRef = useRef(0);
+  const redQueuedRef = useRef(false);
 
   useEffect(() => {
     if (!running) return;
 
     const t = setInterval(() => setTime((v) => v - 1), 1000);
-    const s = setInterval(() => setStar(Math.floor(Math.random() * 9)), 600);
+
+    const s = setInterval(() => {
+      const type = redQueuedRef.current ? "red" : "yellow";
+
+      if (type === "red") {
+        redQueuedRef.current = false;
+      }
+
+      setStar({
+        position: Math.floor(Math.random() * 9),
+        type,
+      });
+    }, 600);
 
     return () => {
       clearInterval(t);
@@ -1448,6 +1470,7 @@ function PluieEtoiles({
     if (running && time <= 0) {
       setRunning(false);
       setStar(null);
+      redQueuedRef.current = false;
       setDone(true);
     }
   }, [time, running]);
@@ -1463,19 +1486,39 @@ function PluieEtoiles({
       </button>
 
       <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
-        <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
+        <h2 className="font-display text-2xl font-bold">
+          Pluie d'étoiles
+        </h2>
 
         {!running && !done ? (
           <>
             <p className="text-sm text-muted-foreground">
               Attrape un maximum d'étoiles en 20 secondes !
             </p>
+
+            <p className="mt-2 text-sm font-bold">
+              ⭐ Enchaîne 5 étoiles jaunes sans faute pour faire apparaître
+              un Bonus ! 🔴
+            </p>
+
+            <p className="text-sm text-destructive font-bold">
+              Un rond rouge attrapée rapporte +4 XP bonus.
+            </p>
+
             <Btn
               className="mt-3"
               onClick={() => {
                 setScore(0);
                 setAttempts(0);
+                setSuccessfulHits(0);
+                setBonusXp(0);
+                setStar(null);
                 setTime(20);
+                setDone(false);
+
+                streakRef.current = 0;
+                redQueuedRef.current = false;
+
                 setRunning(true);
               }}
             >
@@ -1484,22 +1527,33 @@ function PluieEtoiles({
           </>
         ) : running ? (
           <p className="font-bold">
-            ⏱ {time}s · ⭐ {score}
+            ⏱ {time}s · ⭐ {score} · 🔴 +{bonusXp} XP
           </p>
         ) : (
           <>
-            <p className="font-bold">Bravo ! {score} étoiles attrapées.</p>
+            <p className="font-bold">
+              Bravo ! {score} étoiles jaunes attrapées.
+            </p>
+
+            {bonusXp > 0 && (
+              <p className="mt-2 text-sm font-bold text-destructive">
+                🔴 Bonus étoiles rouges : +{bonusXp} XP !
+              </p>
+            )}
+
             <Btn
               className="mt-3"
               onClick={() => {
-                const accuracy = attempts > 0 ? score / attempts : 0;
+                const accuracy =
+                  attempts > 0 ? successfulHits / attempts : 0;
+
                 const scoreRatio = Math.min(score / 15, 1);
 
                 const performance = Math.round(
                   (scoreRatio * 0.65 + accuracy * 0.35) * 100,
                 );
 
-                onEnd(score, performance);
+                onEnd(score, performance, bonusXp);
               }}
             >
               Retour au compagnon
@@ -1514,20 +1568,50 @@ function PluieEtoiles({
             <button
               key={i}
               type="button"
-              aria-label={star === i ? "Étoile" : "Case vide"}
+              aria-label={
+                star?.position === i
+                  ? star.type === "red"
+                    ? "Étoile rouge bonus"
+                    : "Étoile jaune"
+                  : "Case vide"
+              }
               onClick={() => {
                 setAttempts((a) => a + 1);
 
-                if (star === i) {
-                  setScore((s) => s + 1);
+                if (star?.position === i) {
+                  setSuccessfulHits((h) => h + 1);
+
+                  if (star.type === "yellow") {
+                    setScore((s) => s + 1);
+
+                    streakRef.current += 1;
+
+                    if (streakRef.current >= 5) {
+                      redQueuedRef.current = true;
+                      streakRef.current = 0;
+                    }
+                  } else {
+                    setBonusXp((xp) => xp + 4);
+                    streakRef.current = 0;
+                  }
+
                   setStar(null);
                   uiSound();
+                } else {
+                  // Une erreur casse la série de 5 étoiles jaunes.
+                  streakRef.current = 0;
                 }
               }}
               className="flex aspect-square items-center justify-center rounded-3xl bg-card/80 shadow-soft"
             >
-              {star === i && (
-                <Star className="h-12 w-12 fill-secondary text-secondary-foreground anim-appear" />
+              {star?.position === i && (
+                <Star
+                  className={`h-12 w-12 anim-appear ${
+                    star.type === "red"
+                      ? "fill-destructive text-destructive"
+                      : "fill-secondary text-secondary-foreground"
+                  }`}
+                />
               )}
             </button>
           ))}

@@ -491,12 +491,17 @@ export function finishMiniGame(
   save: PopopSave,
   score: number,
   performance: number,
+  bonusXp: number = 0,
 ): PopopSave {
   save = ensureInventory(save);
 
   const safeScore = Number.isFinite(score) ? Math.max(0, score) : 0;
   const safePerformance = Number.isFinite(performance)
     ? Math.max(0, Math.min(100, performance))
+    : 0;
+
+  const safeBonusXp = Number.isFinite(bonusXp)
+    ? Math.max(0, Math.round(bonusXp))
     : 0;
 
   const rewards = POPOP_CONFIG.miniGameRewards;
@@ -507,6 +512,8 @@ export function finishMiniGame(
     (safePerformance / 100) * (rewards.maxBonus - rewards.minBonus);
 
   const xpReward = Math.round(rewards.baseXp * (1 + bonus));
+  const totalXpReward = xpReward + safeBonusXp;
+
   const coinsReward = Math.min(
     rewards.maxCoinsPerGame,
     Math.round(rewards.baseCoins * (1 + bonus)),
@@ -519,7 +526,7 @@ export function finishMiniGame(
   };
 
   // awardXp attribue aussi automatiquement 80 % de l'XP au profil.
-  const rewardedSave = awardXp(save, xpReward);
+  const rewardedSave = awardXp(save, totalXpReward);
 
   return {
     ...rewardedSave,
