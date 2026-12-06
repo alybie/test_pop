@@ -949,7 +949,7 @@ function MainScreen({
       )}
       {tab === "profil" && <Profil save={save} onReset={onReset} />}
 
-      {tab === "amis" && <Profil save={save} onReset={onReset} />}
+      {tab === "amis" && <Amis />}
 
       {/* Navigation fixe */}
 
@@ -1407,7 +1407,7 @@ function MiniGame({
 
   return (
     <main className="relative z-20 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-      <div className="rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+      <div className="w-full rounded-3xl border-2 border-primary/70 bg-[#F4E4DA] p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Choisis ton jeu et amuse-toi !
@@ -1887,6 +1887,49 @@ function Profil({ save, onReset }: { save: PopopSave; onReset: () => void }) {
             </div>
           </div>
         )}
+      </div>
+    </main>
+  );
+}
+
+function Amis() {
+  return (
+    <main className="relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+      <div className="rounded-3xl border-2 border-primary/70 bg-[#F4E4DA] p-5 text-center shadow-soft">
+        <h2 className="font-display text-2xl font-bold">Mes amis</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Bienvenue dans ton petit espace entre amis !
+        </p>
+      </div>
+
+      <div className="rounded-3xl bg-card/95 p-5 shadow-soft">
+        <h3 className="font-display text-lg font-bold">Ton code ami</h3>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Tu pourras bientôt partager ton code pour retrouver tes amis sur
+          Pop’Op.
+        </p>
+        <div className="mt-1 rounded-2xl bg-secondary/60 p-2 text-center">
+          <span className="text-sm font-bold text-muted-foreground">
+            Code ami bientôt disponible
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-3xl bg-card/95 p-5 shadow-soft">
+        <h3 className="font-display text-lg font-bold">Tes amis</h3>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Tu n'as pas encore d'amis. Ils apparaîtront ici lorsque tu en
+          ajouteras !
+        </p>
+      </div>
+      <div className="mt-auto rounded-3xl border-2 border-primary/70 bg-[#F4E4DA] p-5 text-center shadow-soft">
+        <h3 className="font-display text-lg font-bold">
+          Les rencontres arrivent bientôt !
+        </h3>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Visiter les maisons, offrir des cadeaux et partager des petits
+          messages… Tout cela prendra bientôt vie dans Pop’Op.
+        </p>
       </div>
     </main>
   );
