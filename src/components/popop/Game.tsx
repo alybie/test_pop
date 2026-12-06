@@ -60,6 +60,7 @@ import {
 import { speciesSound, uiSound } from "@/lib/popop-sound";
 import { Egg } from "./Egg";
 import { Nest } from "./Nest";
+import Snake from "./Snake";
 import { SPECIES, SPECIES_ORDER } from "./species";
 
 const SAVE_KEY = "popop-save-v1";
@@ -769,7 +770,7 @@ function MainScreen({
                 : null);
 
   return (
-    <div className="relative flex flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <img
         src={chambre}
         alt=""
@@ -926,10 +927,12 @@ function MainScreen({
       )}
       {tab === "jeux" && (
         <MiniGame
-         onEnd={(score, performance, bonusXp = 0) => {
-  commit(finishMiniGame(saveRef.current, score, performance, bonusXp));
-  setTab("accueil");
-}}
+          onEnd={(score, performance, bonusXp = 0) => {
+            commit(
+              finishMiniGame(saveRef.current, score, performance, bonusXp),
+            );
+            setTab("accueil");
+          }}
           disabled={save.tutorial !== "fini"}
         />
       )}
@@ -1357,9 +1360,9 @@ function MiniGame({
   onEnd: (score: number, performance: number, bonusXp?: number) => void;
   disabled: boolean;
 }) {
-  const [selectedGame, setSelectedGame] = useState<"menu" | "stars" | "pairs">(
-    "menu",
-  );
+  const [selectedGame, setSelectedGame] = useState<
+    "menu" | "stars" | "pairs" | "snake"
+  >("menu");
 
   if (disabled) {
     return (
@@ -1375,15 +1378,23 @@ function MiniGame({
   }
 
   if (selectedGame === "stars") {
-    return <PluieEtoiles onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
+    return (
+      <PluieEtoiles onEnd={onEnd} onBack={() => setSelectedGame("menu")} />
+    );
   }
 
   if (selectedGame === "pairs") {
-    return <PetitesPaires onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
+    return (
+      <PetitesPaires onEnd={onEnd} onBack={() => setSelectedGame("menu")} />
+    );
+  }
+
+  if (selectedGame === "snake") {
+    return <Snake onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
   }
 
   return (
-    <main className="relative z-20 flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+    <main className="relative z-20 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
       <div className="rounded-3xl bg-card/95 p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -1413,6 +1424,20 @@ function MiniGame({
         <p className="mt-1 text-sm text-muted-foreground">
           Retrouve toutes les paires de cartes !
         </p>
+      </button>
+      <button
+        type="button"
+        onClick={() => setSelectedGame("snake")}
+        className="rounded-3xl bg-card/95 p-5 text-left shadow-soft transition-transform hover:scale-[1.02]"
+      >
+        <span className="text-4xl">🐍</span>
+        <h3 className="mt-2 font-display text-xl font-bold">Snake</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Guide ton serpent et récupère un maximum de friandises !
+        </p>
+        <span className="mt-3 inline-block rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
+          Jouer
+        </span>
       </button>
     </main>
   );
@@ -1486,9 +1511,7 @@ function PluieEtoiles({
       </button>
 
       <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
-        <h2 className="font-display text-2xl font-bold">
-          Pluie d'étoiles
-        </h2>
+        <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
 
         {!running && !done ? (
           <>
@@ -1497,8 +1520,8 @@ function PluieEtoiles({
             </p>
 
             <p className="mt-2 text-sm font-bold">
-              ⭐ Enchaîne 5 étoiles jaunes sans faute pour faire apparaître
-              un Bonus ! 🔴
+              ⭐ Enchaîne 5 étoiles jaunes sans faute pour faire apparaître un
+              Bonus ! 🔴
             </p>
 
             <p className="text-sm text-destructive font-bold">
@@ -1544,8 +1567,7 @@ function PluieEtoiles({
             <Btn
               className="mt-3"
               onClick={() => {
-                const accuracy =
-                  attempts > 0 ? successfulHits / attempts : 0;
+                const accuracy = attempts > 0 ? successfulHits / attempts : 0;
 
                 const scoreRatio = Math.min(score / 15, 1);
 
@@ -1639,7 +1661,10 @@ function PetitesPaires({
 
   function startGame() {
     const symbols = ["🍓", "🍎", "🍪", "🎂", "🐱", "🤖", "🐉", "👻"];
-    const deck = [...symbols.slice(0, difficulty), ...symbols.slice(0, difficulty)];
+    const deck = [
+      ...symbols.slice(0, difficulty),
+      ...symbols.slice(0, difficulty),
+    ];
 
     for (let i = deck.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -1769,12 +1794,13 @@ function PetitesPaires({
 
       {cards.length > 0 && (
         <div
-  className={`mx-auto grid w-full max-w-[560px] gap-3 ${
-    difficulty === 3 ? "grid-cols-3" : "grid-cols-4"
-  }`}
->
+          className={`mx-auto grid w-full max-w-[560px] gap-3 ${
+            difficulty === 3 ? "grid-cols-3" : "grid-cols-4"
+          }`}
+        >
           {cards.map((symbol, index) => {
-            const isVisible = flipped.includes(index) || matched.includes(index);
+            const isVisible =
+              flipped.includes(index) || matched.includes(index);
 
             return (
               <button
