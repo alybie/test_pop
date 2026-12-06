@@ -349,7 +349,7 @@
                     >
                       {snakeIndex !== -1 && (
                         <div
-                          className={`relative h-[92%] w-[92%] rounded-full ${
+                          className={`relative aspect-square w-[92%] shrink-0 rounded-full ${
                             isHead
                               ? "scale-110 border-2 border-emerald-700 bg-emerald-500"
                               : snakeColor
@@ -422,7 +422,7 @@
               <div />
               <button
                 onClick={() => changeDirection("up")}
-                className="rounded-xl bg-card py-3 text-xl font-bold shadow-soft"
+                className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
                 aria-label="Haut"
               >
                 ↑
@@ -430,21 +430,21 @@
               <div />
               <button
                 onClick={() => changeDirection("left")}
-                className="rounded-xl bg-card py-3 text-xl font-bold shadow-soft"
+                className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
                 aria-label="Gauche"
               >
                 ←
               </button>
               <button
                 onClick={() => changeDirection("down")}
-                className="rounded-xl bg-card py-3 text-xl font-bold shadow-soft"
+                className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
                 aria-label="Bas"
               >
                 ↓
               </button>
               <button
                 onClick={() => changeDirection("right")}
-                className="rounded-xl bg-card py-3 text-xl font-bold shadow-soft"
+                className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
                 aria-label="Droite"
               >
                 →
