@@ -249,7 +249,7 @@ export default function Snake({ onEnd, onBack }: SnakeProps) {
         : "bg-emerald-200";
 
   return (
-    <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden p-3">
+    <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden p-2">
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
@@ -310,13 +310,13 @@ export default function Snake({ onEnd, onBack }: SnakeProps) {
           </div>
 
           <div
-          className="relative mx-auto flex flex-none h-[min(55dvh,360px)] w-auto aspect-[7/10] max-w-full items-center justify-center overflow-hidden rounded-3xl border-4 border-emerald-200 bg-[#F0FAF3] p-2 shadow-inner"
+            className="relative mx-auto flex flex-none h-[min(55dvh,360px)] w-auto aspect-[7/10] max-w-full items-center justify-center overflow-hidden rounded-3xl border-4 border-emerald-200 bg-[#F0FAF3] p-2 shadow-inner"
             style={{ touchAction: "none" }}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
             <div
-             className="grid h-full w-full min-h-0 min-w-0 gap-[3px]"
+              className="grid h-full w-full min-h-0 min-w-0 gap-[3px]"
               style={{
                 gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
@@ -408,11 +408,11 @@ export default function Snake({ onEnd, onBack }: SnakeProps) {
             )}
           </div>
 
-          <div className="mx-auto grid w-full max-w-[190px] grid-cols-3 gap-2">
+          <div className="mx-auto hidden w-full max-w-[150px] grid-cols-3 gap-1.5 sm:grid">
             <div />
             <button
               onClick={() => changeDirection("up")}
-              className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
+              className="aspect-square flex items-center justify-center rounded-lg bg-card text-lg font-bold shadow-soft"
               aria-label="Haut"
             >
               ↑
@@ -420,29 +420,33 @@ export default function Snake({ onEnd, onBack }: SnakeProps) {
             <div />
             <button
               onClick={() => changeDirection("left")}
-              className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
+              className="aspect-square flex items-center justify-center rounded-lg bg-card text-lg font-bold shadow-soft"
               aria-label="Gauche"
             >
               ←
             </button>
             <button
               onClick={() => changeDirection("down")}
-              className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
+              className="aspect-square flex items-center justify-center rounded-lg bg-card text-lg font-bold shadow-soft"
               aria-label="Bas"
             >
               ↓
             </button>
             <button
               onClick={() => changeDirection("right")}
-              className="aspect-square flex items-center justify-center rounded-xl bg-card text-xl font-bold shadow-soft"
+              className="aspect-square flex items-center justify-center rounded-lg bg-card text-lg font-bold shadow-soft"
               aria-label="Droite"
             >
               →
             </button>
           </div>
-
           <p className="text-center text-xs text-muted-foreground">
-            Utilise les flèches ou glisse ton doigt sur le terrain.
+            <span className="sm:hidden">
+              Glisse ton doigt sur le terrain pour diriger ton serpent.
+            </span>
+            <span className="hidden sm:inline">
+              Utilise les flèches ou les touches directionnelles pour jouer.
+            </span>
           </p>
         </>
       )}
