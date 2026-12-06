@@ -18,6 +18,7 @@ import {
   Star,
   Coins,
   X,
+  Settings,
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/accueil_pop.png";
@@ -556,7 +557,7 @@ const TUTO_TEXT: Record<string, string> = {
   jouer: "On joue ensemble ? Touche « Jouer ».",
   boutique: "Découvre ma boutique ! Touche « Boutique ».",
 };
-type Tab = "accueil" | "jeux" | "profil";
+type Tab = "accueil" | "jeux" | "profil" | "amis";
 
 /* M0.5 — écran principal */
 function MainScreen({
@@ -806,6 +807,16 @@ function MainScreen({
               💰
               <span>{save.coins}</span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setTab("profil")}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card/90 text-foreground shadow-soft transition hover:bg-card"
+              aria-label="Paramètres"
+              title="Paramètres"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
           </div>
         </div>
         <div className="grid grid-cols-4 gap-2 rounded-full bg-card/90 px-3 py-2 shadow-soft">
@@ -938,6 +949,8 @@ function MainScreen({
       )}
       {tab === "profil" && <Profil save={save} onReset={onReset} />}
 
+      {tab === "amis" && <Profil save={save} onReset={onReset} />}
+
       {/* Navigation fixe */}
 
       <nav className="relative z-20 grid grid-cols-5 gap-1 bg-card/95 p-2 shadow-soft">
@@ -973,11 +986,10 @@ function MainScreen({
           onClick={() => setTab("jeux")}
         />
         <NavBtn
-          label="Profil"
+          label="Amis"
           icon={User}
-          active={tab === "profil"}
-          tutorialActive={save.tutorial !== "fini"}
-          onClick={() => setTab("profil")}
+          active={tab === "amis"}
+          onClick={() => setTab("amis")}
         />
       </nav>
 
