@@ -10,33 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TestLightRouteImport } from './routes/test-light'
+import { Route as VillageRouteImport } from './routes/village'
+import { Route as VillageOriginalRouteImport } from './routes/village-original'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TestLightRoute = TestLightRouteImport.update({
+  id: '/test-light',
+  path: '/test-light',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VillageRoute = VillageRouteImport.update({
+  id: '/village',
+  path: '/village',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VillageOriginalRoute = VillageOriginalRouteImport.update({
+  id: '/village-original',
+  path: '/village-original',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/test-light': typeof TestLightRoute
+  '/village': typeof VillageRoute
+  '/village-original': typeof VillageOriginalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/test-light': typeof TestLightRoute
+  '/village': typeof VillageRoute
+  '/village-original': typeof VillageOriginalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/test-light': typeof TestLightRoute
+  '/village': typeof VillageRoute
+  '/village-original': typeof VillageOriginalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/test-light' | '/village' | '/village-original'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/test-light' | '/village' | '/village-original'
+  id: '__root__' | '/' | '/test-light' | '/village' | '/village-original'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TestLightRoute: typeof TestLightRoute
+  VillageRoute: typeof VillageRoute
+  VillageOriginalRoute: typeof VillageOriginalRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +78,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/test-light': {
+      id: '/test-light'
+      path: '/test-light'
+      fullPath: '/test-light'
+      preLoaderRoute: typeof TestLightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/village': {
+      id: '/village'
+      path: '/village'
+      fullPath: '/village'
+      preLoaderRoute: typeof VillageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/village-original': {
+      id: '/village-original'
+      path: '/village-original'
+      fullPath: '/village-original'
+      preLoaderRoute: typeof VillageOriginalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TestLightRoute: TestLightRoute,
+  VillageRoute: VillageRoute,
+  VillageOriginalRoute: VillageOriginalRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
