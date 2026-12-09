@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/TestLight-CqXnpAEY.js","assets/jsx-runtime-CXCudH8Z.js","assets/Gltf-BzsZq7PY.js","assets/with-selector-BJlfp7ed.js"])))=>i.map(i=>d[i]);
+import{a as e,n as t,t as n}from"./jsx-runtime-CXCudH8Z.js";import{t as r}from"./preload-helper-Czpn1I53.js";var i=e(t()),a=n(),o=(0,i.lazy)(()=>r(()=>import(`./TestLight-CqXnpAEY.js`),__vite__mapDeps([0,1,2,3]))),s=()=>(0,a.jsx)(i.Suspense,{fallback:(0,a.jsx)(`div`,{children:`Chargement…`}),children:(0,a.jsx)(o,{})});export{s as component};
