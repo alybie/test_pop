@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Heart,
   Utensils,
@@ -59,7 +60,7 @@ import {
   type PopopSave,
 } from "@/lib/popop-engine";
 import { speciesSound, uiSound } from "@/lib/popop-sound";
-import { Egg } from "./Egg";
+import { LoadingScreen } from "./LoadingScreen";
 import { Nest } from "./Nest";
 import Snake from "./Snake";
 import { SPECIES, SPECIES_ORDER } from "./species";
@@ -120,9 +121,7 @@ export function Game() {
 
   if (!ready)
     return (
-      <Shell>
-        <div className="m-auto font-display text-3xl text-primary">Pop'Op…</div>
-      </Shell>
+      <LoadingScreen message="Chargement…" />
     );
 
   return (
@@ -594,6 +593,8 @@ function MainScreen({
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  const navigate = useNavigate();
+
   const commit = useCallback(
     (s: PopopSave) => {
       saveRef.current = s;
@@ -964,9 +965,15 @@ function MainScreen({
         <NavBtn
           label="Village"
           icon={Map}
-          locked
+          locked={profileLevel < 5}
           tutorialActive={save.tutorial !== "fini"}
-          onClick={() => setLocked("Le village se débloquera au niveau 5.")}
+          onClick={() => {
+            if (profileLevel < 5) {
+              setLocked("Le village se débloquera au niveau 5.");
+            } else {
+              navigate({ to: "/village" });
+            }
+          }}
         />
         <NavBtn
           label="Boutique"
