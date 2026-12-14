@@ -1,5 +1,6 @@
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, useEffect, useState } from "react";
+import { useMemo } from "react";
 
 class ModelBoundary extends Component {
   state = { failed: false };
@@ -15,17 +16,18 @@ class ModelBoundary extends Component {
 
 function GLBModel({ url }) {
   const { scene } = useGLTF(url);
+  const clonedScene = useMemo(() => scene.clone(true), [scene]);
 
   useEffect(() => {
-    scene.traverse((node) => {
+    clonedScene.traverse((node) => {
       if (node.isMesh) {
         node.castShadow = true;
         node.receiveShadow = false;
       }
     });
-  }, [scene]);
+  }, [clonedScene]);
 
-  return <primitive object={scene} />;
+  return <primitive object={clonedScene} />;
 }
 
 /**
