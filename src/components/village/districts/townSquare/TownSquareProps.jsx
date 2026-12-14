@@ -23,6 +23,31 @@ const FLOWERS = [
   [0.0, -0.02, "#FFA8C4"],
 ];
 
+const GROVE_TREES = [
+  [-7.4, 12.8, 1.0],
+  [-9.4, 11.0, 0.85],
+  [-5.4, 14.6, 0.75],
+  [9.4, -11.6, 0.95],
+  [11.8, -11.2, 0.8],
+  [-14.2, -2.4, 0.95],
+  [-15.6, -0.4, 0.8],
+];
+
+const BUSHES = [
+  [6.2, 7.6, 0.5],
+  [-5.8, 6.8, 0.45],
+  [-6.2, -9.6, 0.4],
+  [7.0, -8.6, 0.45],
+  [-12.4, 1.2, 0.5],
+  [12.6, 3.4, 0.45],
+];
+
+const ROCKS = [
+  [-15.8, -9.4, 0.6],
+  [14.2, 12.6, 0.55],
+  [-4.6, 16.8, 0.5],
+];
+
 function Bench({ position, rotation }) {
   return (
     <group position={[position[0], 0, position[1]]} rotation={[0, rotation, 0]}>
@@ -123,11 +148,56 @@ function Tree({ angle, radius, scale }) {
   );
 }
 
+function GroveTree({ x, z, scale }) {
+  return (
+    <group position={[x, 0, z]} scale={scale}>
+      <mesh position={[0, 0.9, 0]} castShadow>
+        <cylinderGeometry args={[0.16, 0.22, 1.8, 10]} />
+        <meshStandardMaterial color="#9C7658" roughness={1} />
+      </mesh>
+      <mesh position={[0, 2.1, 0]} castShadow>
+        <sphereGeometry args={[1.05, 18, 16]} />
+        <meshStandardMaterial color="#8DBE6A" roughness={0.95} />
+      </mesh>
+      <mesh position={[0.5, 2.6, 0.25]} castShadow>
+        <sphereGeometry args={[0.72, 16, 14]} />
+        <meshStandardMaterial color="#9CCB77" roughness={0.95} />
+      </mesh>
+      <mesh position={[-0.45, 2.55, -0.2]} castShadow>
+        <sphereGeometry args={[0.66, 16, 14]} />
+        <meshStandardMaterial color="#7FB25F" roughness={0.95} />
+      </mesh>
+    </group>
+  );
+}
+
+function Bush({ x, z, scale }) {
+  return (
+    <mesh position={[x, 0.28 * scale, z]} scale={scale} castShadow>
+      <sphereGeometry args={[0.9, 12, 10]} />
+      <meshStandardMaterial color="#7FB25F" roughness={1} />
+    </mesh>
+  );
+}
+
+function Rock({ x, z, scale }) {
+  return (
+    <mesh position={[x, 0.22 * scale, z]} scale={scale} castShadow receiveShadow>
+      <icosahedronGeometry args={[0.9, 0]} />
+      <meshStandardMaterial color="#BFC4B4" roughness={1} flatShading />
+    </mesh>
+  );
+}
+
 export default function TownSquareProps() {
   return (
     <group>
       {TREES.map((tree) => (
         <Tree key={tree.angle} {...tree} />
+      ))}
+
+      {GROVE_TREES.map(([x, z, scale]) => (
+        <GroveTree key={`grove-${x}-${z}`} x={x} z={z} scale={scale} />
       ))}
 
       {BENCHES.map(([x, z]) => (
@@ -153,6 +223,14 @@ export default function TownSquareProps() {
           />
         );
       })}
+
+      {BUSHES.map(([x, z, scale]) => (
+        <Bush key={`bush-${x}-${z}`} x={x} z={z} scale={scale} />
+      ))}
+
+      {ROCKS.map(([x, z, scale]) => (
+        <Rock key={`rock-${x}-${z}`} x={x} z={z} scale={scale} />
+      ))}
     </group>
   );
 }

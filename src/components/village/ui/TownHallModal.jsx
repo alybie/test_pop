@@ -1,20 +1,16 @@
 import { Clock, X } from "lucide-react";
 import { useVillage } from "../core/VillageContext";
+import { VILLAGE_ART } from "../entities/species";
+import { PATHS, PLACES } from "../places/places";
 
 const STATS = [
   { label: "Habitants", value: "4" },
-  { label: "Quartiers", value: "3" },
+  { label: "Quartiers", value: String(PATHS.length) },
   { label: "Bonheur", value: "98%" },
 ];
 
-const DISTRICTS = [
-  { name: "Résidentiel", path: "Chemin du Sud", color: "#8DBE6A" },
-  { name: "Verger", path: "Chemin de l'Ouest", color: "#F0B36A" },
-  { name: "Plage", path: "Chemin de l'Est", color: "#7FC7D9" },
-];
-
 export default function TownHallModal() {
-  const { setTownHallOpen } = useVillage();
+  const { setTownHallOpen, travelTo } = useVillage();
 
   return (
     <div
@@ -25,7 +21,12 @@ export default function TownHallModal() {
         className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-white/70 bg-[#FFF8EC] shadow-[0_30px_80px_-30px_rgba(80,45,25,0.8)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="relative h-36 w-full bg-gradient-to-br from-[#F6E7D2] to-[#E8D4B4]">
+        <div className="relative h-36 w-full">
+          <img
+            src={VILLAGE_ART}
+            alt="Le village Pop'op au coucher du soleil"
+            className="h-full w-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#FFF8EC] via-[#FFF8EC]/10 to-transparent" />
           <button
             type="button"
@@ -45,7 +46,7 @@ export default function TownHallModal() {
           </p>
 
           <p className="mt-3 text-[13.5px] leading-relaxed text-[#8B6A55]">
-            C&apos;est le cœur du village : on y sonne les cloches du coucher de soleil, on y prépare
+            C&apos;est le cœur du village : on y sonne les cloches du coucher du soleil, on y prépare
             les fêtes de saison et les Pop&apos;op viennent s&apos;y raconter leur journée.
           </p>
 
@@ -67,22 +68,23 @@ export default function TownHallModal() {
             Les chemins du village
           </p>
           <ul className="mt-2 space-y-1.5">
-            {DISTRICTS.map((district) => (
-              <li
-                key={district.name}
-                className="flex items-center gap-2.5 rounded-2xl bg-[#FBF0DE] px-3 py-2"
-              >
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: district.color }}
-                />
-                <span className="flex-1 text-[13px] font-semibold text-[#7B4F32]">
-                  {district.name}
-                </span>
-                <span className="text-[11px] text-[#B58A6A]">{district.path}</span>
-                <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B58A6A]">
-                  Bientôt
-                </span>
+            {PATHS.map((path) => (
+              <li key={path.key}>
+                <button
+                  type="button"
+                  onClick={() => travelTo(path.key, PLACES[path.key])}
+                  className="flex w-full items-center gap-2.5 rounded-2xl bg-[#FBF0DE] px-3 py-2 text-left transition hover:bg-[#F6E7D2]"
+                >
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: path.color }}
+                  />
+                  <span className="flex-1 text-[13px] font-semibold text-[#7B4F32]">{path.name}</span>
+                  <span className="text-[11px] text-[#B58A6A]">{path.direction}</span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#B58A6A]">
+                    Visiter
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
