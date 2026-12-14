@@ -7,6 +7,10 @@ import BeachJoystick from "../places/beach/BeachJoystick";
 import BeachDialogue from "../places/beach/BeachDialogue";
 import ForestJoystick from "../places/forest/ForestJoystick";
 import ForestDialogue from "../places/forest/ForestDialogue";
+import CafeJoystick from "../places/cafe/CafeJoystick";
+import CafeDialogue from "../places/cafe/CafeDialogue";
+import MountainJoystick from "../places/mountain/MountainJoystick";
+import MountainDialogue from "../places/mountain/MountainDialogue";
 import { useVillage } from "../core/VillageContext";
 import { PLACES } from "../places/places";
 
@@ -140,6 +144,10 @@ export default function VillageHUD() {
       {location === "plage" && <BeachDialogue />}
       {location === "foret" && <ForestJoystick />}
       {location === "foret" && <ForestDialogue />}
+      {location === "cafe" && <CafeJoystick />}
+      {location === "cafe" && <CafeDialogue />}
+      {location === "montagne" && <MountainJoystick />}
+      {location === "montagne" && <MountainDialogue />}
     </div>
   );
 }

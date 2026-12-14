@@ -10,9 +10,21 @@ import BeachDialogue from "./beach/BeachDialogue";
 import ForestPlayer from "./forest/ForestPlayer";
 import ForestNpc from "./forest/ForestNpc";
 import ForestCamera from "./forest/ForestCamera";
+import CafePlayer from "./cafe/CafePlayer";
+import CafeNpc from "./cafe/CafeNpc";
+import CafeCamera from "./cafe/CafeCamera";
+import CafeJoystick from "./cafe/CafeJoystick";
+import CafeDialogue from "./cafe/CafeDialogue";
+import MountainPlayer from "./mountain/MountainPlayer";
+import MountainNpc from "./mountain/MountainNpc";
+import MountainCamera from "./mountain/MountainCamera";
+import MountainJoystick from "./mountain/MountainJoystick";
+import MountainDialogue from "./mountain/MountainDialogue";
 import { useRef, useEffect } from "react";
 import { beachReset } from "./beach/beachStore";
 import { forestReset } from "./forest/forestStore";
+import { cafeReset } from "./cafe/cafeStore";
+import { mountainReset } from "./mountain/mountainStore";
 
 // Chaque destination est un environnement autonome : son sol, son décor, sa lumière.
 const ENVIRONMENTS = {
@@ -29,6 +41,8 @@ export default function PlaceEnvironment({ id }) {
   const { Model, ground, radius, y } = environment;
   const isPlage = id === "plage";
   const isForet = id === "foret";
+  const isCafe = id === "cafe";
+  const isMontagne = id === "montagne";
   const playerRef = useRef(null);
 
   if (isPlage) {
@@ -42,6 +56,20 @@ export default function PlaceEnvironment({ id }) {
     useEffect(() => {
       forestReset();
       return () => forestReset();
+    }, []);
+  }
+
+  if (isCafe) {
+    useEffect(() => {
+      cafeReset();
+      return () => cafeReset();
+    }, []);
+  }
+
+  if (isMontagne) {
+    useEffect(() => {
+      mountainReset();
+      return () => mountainReset();
     }, []);
   }
 
@@ -64,6 +92,20 @@ export default function PlaceEnvironment({ id }) {
           <ForestPlayer groupRef={playerRef} />
           <ForestNpc playerRef={playerRef} />
           <ForestCamera targetRef={playerRef} />
+        </>
+      )}
+      {isCafe && (
+        <>
+          <CafePlayer groupRef={playerRef} />
+          <CafeNpc playerRef={playerRef} />
+          <CafeCamera targetRef={playerRef} />
+        </>
+      )}
+      {isMontagne && (
+        <>
+          <MountainPlayer groupRef={playerRef} />
+          <MountainNpc playerRef={playerRef} />
+          <MountainCamera targetRef={playerRef} />
         </>
       )}
     </group>
