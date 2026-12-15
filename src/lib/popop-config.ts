@@ -52,6 +52,7 @@
     favoriteFoodBonus: 10,
 
     remedyRestore: 35,
+    remedyPrice: 20,
     sickGainFactor: 0.5,
     slowHealThreshold: 35,
     lowThreshold: 25,

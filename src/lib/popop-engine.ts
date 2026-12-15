@@ -359,6 +359,25 @@ export function buyFood(
     },
   };
 }
+
+/** Achète un remède avec les pièces du joueur. */
+export function buyRemedy(save: PopopSave, quantity = 1): PopopSave {
+  save = ensureInventory(save);
+
+  if (!Number.isInteger(quantity) || quantity <= 0) return save;
+
+  const price = POPOP_CONFIG.remedyPrice * quantity;
+
+  if (!Number.isFinite(price) || price <= 0 || save.coins < price) {
+    return save;
+  }
+
+  return {
+    ...save,
+    coins: save.coins - price,
+    remedies: save.remedies + quantity,
+  };
+}
 /** Consomme un aliment et applique ses effets. */
 export function useFood(save: PopopSave, food: FoodKey): PopopSave {
   save = ensureInventory(save);

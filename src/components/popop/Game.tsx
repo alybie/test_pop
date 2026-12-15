@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/accueil_pop.png";
+import remede from "@/assets/remede.svg";
 
 // Variantes pour le bain
 import felinBath from "@/assets/bath/felin_bath.png";
@@ -49,6 +50,7 @@ import {
   startSleep,
   wakeSleep,
   buyFood,
+  buyRemedy,
   claimFreeCookie,
   finishMiniGame,
   finishShopTutorial,
@@ -770,6 +772,19 @@ function MainScreen({
     recordAction("purchase_paid", 1);
     recordAction("spend_coins", current.coins - next.coins);
   };
+  const purchaseRemedy = () => {
+    const current = saveRef.current;
+    const next = buyRemedy(current);
+
+    if (next.coins === current.coins && next.remedies === current.remedies) {
+      return;
+    }
+
+    commit(next);
+    recordAction("buy_remedy", 1);
+    recordAction("purchase_paid", 1);
+    recordAction("spend_coins", current.coins - next.coins);
+  };
   const claimWelcomeCookie = () => {
     const current = saveRef.current;
 
@@ -1240,6 +1255,30 @@ function MainScreen({
                   </div>
                 );
               })}
+            </div>
+
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted p-3">
+              <img src={remede} alt="" className="h-16 w-16 shrink-0" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="font-bold">Remède</span>
+                <span className="text-sm text-muted-foreground">
+                  Soigne ton Pop'Op (+{POPOP_CONFIG.remedyRestore} % partout)
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  Stock : {save.remedies}
+                </span>
+                <span className="mt-0.5 font-bold">
+                  💰 {POPOP_CONFIG.remedyPrice}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={purchaseRemedy}
+                disabled={save.coins < POPOP_CONFIG.remedyPrice}
+                className="shrink-0 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40"
+              >
+                Acheter
+              </button>
             </div>
           </div>
         </Modal>

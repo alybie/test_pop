@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   applyElapsed,
+  buyRemedy,
   finishShopTutorial,
   newSave,
   useRemedy,
@@ -23,6 +24,18 @@ describe("Pop'Op M0.6", () => {
     expect(r.gauges).toEqual({ faim: 35, joie: 35, energie: 35, hygiene: 35 });
     expect(r.health).toBe("bien");
     expect(r.remedies).toBe(0);
+  });
+  it("l'achat d'un remède coûte 20 pièces et l'ajoute au stock", () => {
+    const s = { ...base(), coins: 50, remedies: 2 };
+    const r = buyRemedy(s);
+    expect(r.coins).toBe(30);
+    expect(r.remedies).toBe(3);
+  });
+  it("l'achat d'un remède est refusé sans pièces suffisantes", () => {
+    const s = { ...base(), coins: 19, remedies: 2 };
+    const r = buyRemedy(s);
+    expect(r.coins).toBe(19);
+    expect(r.remedies).toBe(2);
   });
   it("la diminution pendant l'absence est ralentie", () => {
     const on = applyElapsed(base(), 2 * H, false).gauges.faim;
