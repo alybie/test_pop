@@ -63,6 +63,7 @@ import {
 import { speciesSound, uiSound } from "@/lib/popop-sound";
 import { useQuests } from "@/hooks/useQuests";
 import QuestPanel from "@/components/village/ui/QuestPanel";
+import QuestRewardsToast from "@/components/village/ui/QuestRewardsToast";
 import { LoadingScreen } from "./LoadingScreen";
 import { Nest } from "./Nest";
 import Snake from "./Snake";
@@ -604,6 +605,8 @@ function MainScreen({
 
   // Quest system integration
   const { recordAction, activeQuests, claimReward, claimMilestone, canAcceptMore } = useQuests(profileLevel, []);
+  const [pendingQuestReward, setPendingQuestReward] = useState<{ reward: any; title?: string; isMilestone?: boolean; milestonePercent?: number } | null>(null);
+  const hasClaimableQuest = [...activeQuests.daily, ...activeQuests.weekly, ...activeQuests.monthly].some((q) => q.status === "completed");
 
   const commit = useCallback(
     (s: PopopSave) => {
@@ -1027,6 +1030,7 @@ function MainScreen({
         <NavBtn
           label="Quêtes"
           icon={ClipboardList}
+          showDot={hasClaimableQuest}
           onClick={() => setQuestModalOpen(true)}
         />
         <NavBtn
@@ -1096,15 +1100,21 @@ function MainScreen({
               onClaim={(questId) => {
                 const result = claimReward(questId);
                 if (result.success && result.rewards) {
-                  // Could add toast notification here
-                  console.log("Quest reward claimed:", result.rewards);
+                  const quest = Object.values(activeQuests).flat().find((q) => q.questId === questId);
+                  setPendingQuestReward({ reward: result.rewards, title: quest?.quest?.title });
                 }
               }}
               onAccept={() => {}}
               onMilestoneClaim={(questId, threshold) => {
                 const result = claimMilestone(questId, threshold);
                 if (result.success && result.rewards) {
-                  console.log("Milestone claimed:", result.rewards);
+                  const quest = Object.values(activeQuests).flat().find((q) => q.questId === questId);
+                  setPendingQuestReward({
+                    reward: result.rewards,
+                    title: quest?.quest?.title,
+                    isMilestone: true,
+                    milestonePercent: Math.round(threshold * 100),
+                  });
                 }
               }}
               canAcceptMore={canAcceptMore}
@@ -1112,6 +1122,16 @@ function MainScreen({
             />
           </div>
         </Modal>
+      )}
+
+      {pendingQuestReward && (
+        <QuestRewardsToast
+          reward={pendingQuestReward.reward}
+          onClose={() => setPendingQuestReward(null)}
+          questTitle={pendingQuestReward.title}
+          isMilestone={pendingQuestReward.isMilestone}
+          milestonePercent={pendingQuestReward.milestonePercent}
+        />
       )}
 
       {foodPanel && (
@@ -1360,6 +1380,7 @@ function NavBtn({
   locked,
   tutorialActive,
   tutorialTarget,
+  showDot,
   onClick,
 }: {
   label: string;
@@ -1368,6 +1389,7 @@ function NavBtn({
   locked?: boolean;
   tutorialActive?: boolean;
   tutorialTarget?: boolean;
+  showDot?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -1391,6 +1413,12 @@ function NavBtn({
       <Icon className="relative z-10 h-5 w-5" />
       <span className="relative z-10">{label}</span>
       {locked && <Lock className="absolute right-2 top-1 z-10 h-3 w-3" />}
+      {showDot && !locked && (
+        <span
+          aria-hidden="true"
+          className="absolute right-2 top-1 z-10 h-2.5 w-2.5 rounded-full bg-violet-500 ring-2 ring-white"
+        />
+      )}
     </button>
   );
 }

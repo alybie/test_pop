@@ -49,7 +49,7 @@ function QuestRewardsToastContent({
               <p className="font-heading text-lg font-bold text-[#7B4F32]">
                 {isMilestone
                   ? `Jalon ${milestonePercent}% atteint !`
-                  : "Quête terminée !"}
+                  : "Quête accomplie !"}
               </p>
               {questTitle && (
                 <p className="text-[12px] text-[#B58A6A] truncate max-w-[20rem]">
@@ -63,13 +63,13 @@ function QuestRewardsToastContent({
             {reward.profileXp > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-[#FFF3E0] px-3 py-1.5 text-[12px] font-bold text-[#7B4F32] shadow-sm">
                 <Star className="h-4 w-4" />
-                +{formatNumber(reward.profileXp)} XP profil
+                +{formatNumber(reward.profileXp)} XP
               </span>
             )}
             {reward.coins > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-[12px] font-bold text-amber-700 shadow-sm">
                 <Coins className="h-4 w-4" />
-                +{formatNumber(reward.coins)}
+                +{formatNumber(reward.coins)} pièces
               </span>
             )}
             {reward.diamonds > 0 && (

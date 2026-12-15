@@ -1,8 +1,11 @@
-import { ArrowLeft, Compass, Hand, HelpCircle, Home, LocateFixed, MousePointerClick, PawPrint, X, ZoomIn } from "lucide-react";
+import { ArrowLeft, Compass, Hand, HelpCircle, Home, LocateFixed, MousePointerClick, PawPrint, X, ZoomIn, ClipboardList } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import { useState, useEffect, useMemo } from "react";
 import CreatureCard from "./CreatureCard";
 import PlaceCard from "./PlaceCard";
 import TownHallModal from "./TownHallModal";
+import QuestIndicator from "./QuestIndicator";
+import QuestRewardsToast from "./QuestRewardsToast";
 import BeachJoystick from "../places/beach/BeachJoystick";
 import BeachDialogue from "../places/beach/BeachDialogue";
 import ForestJoystick from "../places/forest/ForestJoystick";
@@ -13,12 +16,63 @@ import MountainJoystick from "../places/mountain/MountainJoystick";
 import MountainDialogue from "../places/mountain/MountainDialogue";
 import { useVillage } from "../core/VillageContext";
 import { PLACES } from "../places/places";
+import { useQuests } from "@/hooks/useQuests";
+import { levelFromProfileXp } from "@/lib/popop-engine";
 
 const BUTTON =
   "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/70 bg-white/70 text-[#8B5E3C] shadow-[0_12px_26px_-14px_rgba(120,70,40,0.85)] backdrop-blur transition active:scale-95 hover:bg-white";
 
 const BACK_BUTTON =
   "pointer-events-auto mt-2.5 flex items-center gap-1.5 self-start rounded-full border border-white/70 bg-white/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8B5E3C] shadow-[0_12px_26px_-14px_rgba(120,70,40,0.85)] backdrop-blur transition hover:bg-white active:scale-95";
+
+function QuestModal({
+  isOpen,
+  onClose,
+  activeQuests,
+  onClaim,
+  onAccept,
+  onMilestoneClaim,
+  canAcceptMore,
+  profileLevel,
+}) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="pointer-events-auto fixed inset-0 z-20 flex items-end justify-center bg-[#5B3B2A]/35 p-3 backdrop-blur-sm sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-white/70 bg-[#FFF8EC] shadow-[0_30px_80px_-30px_rgba(80,45,25,0.8)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between p-4 border-b border-white/60">
+          <h2 className="font-display text-xl font-bold text-[#7B4F32]">Journal des Quêtes</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#8B5E3C] shadow-sm backdrop-blur transition hover:bg-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-4 pb-6">
+          <QuestPanel
+            activeQuests={activeQuests}
+            onClaim={onClaim}
+            onAccept={onAccept}
+            onMilestoneClaim={onMilestoneClaim}
+            canAcceptMore={canAcceptMore}
+            profileLevel={profileLevel}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+import QuestPanel from "./QuestPanel";
 
 export default function VillageHUD() {
   const navigate = useNavigate();
@@ -30,9 +84,72 @@ export default function VillageHUD() {
     hintOpen,
     setHintOpen,
     townHallOpen,
+    setTownHallOpen,
     location,
     goToSquare,
+    userSpecies,
+    registerTravelCallback,
   } = useVillage();
+
+  const { isInitialized, activeQuests, recordAction, claimReward, claimMilestone, canAcceptMore, refreshState } = useQuests();
+
+  const [questModalOpen, setQuestModalOpen] = useState(false);
+  const [pendingReward, setPendingReward] = useState(null);
+
+  // Register travel callback to track visit_place quests
+  useEffect(() => {
+    return registerTravelCallback((key) => {
+      if (key !== "square") {
+        recordAction("visit_place", 1);
+      }
+    });
+  }, [registerTravelCallback, recordAction]);
+
+  const profileLevel = useMemo(() => {
+    try {
+      const raw = localStorage.getItem("popop-save-v1");
+      if (raw) {
+        const save = JSON.parse(raw);
+        if (save?.profileXp !== undefined) return levelFromProfileXp(save.profileXp);
+      }
+    } catch {}
+    return 1;
+  }, []);
+
+  const handleClaim = (questId) => {
+    const result = claimReward(questId);
+    if (result.success && result.rewards) {
+      const quest = Object.values(activeQuests).flat().find((q) => q.questId === questId);
+      setPendingReward({
+        reward: result.rewards,
+        title: quest?.quest?.title,
+      });
+    }
+    return result;
+  };
+
+  const handleMilestoneClaim = (questId, threshold) => {
+    const result = claimMilestone(questId, threshold);
+    if (result.success && result.rewards) {
+      const quest = Object.values(activeQuests).flat().find((q) => q.questId === questId);
+      setPendingReward({
+        reward: result.rewards,
+        title: quest?.quest?.title,
+        isMilestone: true,
+        milestonePercent: Math.round(threshold * 100),
+      });
+    }
+    return result;
+  };
+
+  useEffect(() => {
+    if (pendingReward) {
+      const timer = setTimeout(() => {
+        setPendingReward(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [pendingReward]);
 
   const visited = location === "square" ? null : PLACES[location];
 
@@ -73,6 +190,11 @@ export default function VillageHUD() {
         </div>
 
         <div className="flex gap-2">
+          <QuestIndicator
+            activeQuests={activeQuests}
+            onClick={() => setQuestModalOpen(true)}
+            className="hidden sm:flex"
+          />
           <button type="button" onClick={recenter} aria-label="Recentrer sur l'Hôtel de Ville" className={BUTTON}>
             <LocateFixed className="h-5 w-5" />
           </button>
@@ -140,6 +262,27 @@ export default function VillageHUD() {
       {selected && <CreatureCard creature={selected} />}
       {place && <PlaceCard place={place} onClose={() => setPlace(null)} />}
       {townHallOpen && <TownHallModal />}
+      {questModalOpen && (
+        <QuestModal
+          isOpen={questModalOpen}
+          onClose={() => setQuestModalOpen(false)}
+          activeQuests={activeQuests}
+          onClaim={handleClaim}
+          onAccept={acceptQuest}
+          onMilestoneClaim={handleMilestoneClaim}
+          canAcceptMore={canAcceptMore}
+          profileLevel={profileLevel}
+        />
+      )}
+      {pendingReward && (
+        <QuestRewardsToast
+          reward={pendingReward.reward}
+          onClose={() => setPendingReward(null)}
+          questTitle={pendingReward.title}
+          isMilestone={pendingReward.isMilestone}
+          milestonePercent={pendingReward.milestonePercent}
+        />
+      )}
       {location === "plage" && <BeachJoystick />}
       {location === "plage" && <BeachDialogue />}
       {location === "foret" && <ForestJoystick />}
@@ -150,4 +293,9 @@ export default function VillageHUD() {
       {location === "montagne" && <MountainDialogue />}
     </div>
   );
+}
+
+function acceptQuest(questId, period) {
+  // This will be implemented when we have the accept quest functionality
+  console.log("Accept quest:", questId, period);
 }
