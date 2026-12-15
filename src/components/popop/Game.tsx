@@ -20,6 +20,7 @@ import {
   Coins,
   X,
   Settings,
+  ClipboardList,
 } from "lucide-react";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/accueil_pop.png";
@@ -60,6 +61,8 @@ import {
   type PopopSave,
 } from "@/lib/popop-engine";
 import { speciesSound, uiSound } from "@/lib/popop-sound";
+import { useQuests } from "@/hooks/useQuests";
+import QuestPanel from "@/components/village/ui/QuestPanel";
 import { LoadingScreen } from "./LoadingScreen";
 import { Nest } from "./Nest";
 import Snake from "./Snake";
@@ -590,10 +593,17 @@ function MainScreen({
   const [discoveryStep, setDiscoveryStep] = useState<"village" | "amis" | null>(
     null,
   );
+  const [questModalOpen, setQuestModalOpen] = useState(false);
   const saveRef = useRef(save);
   saveRef.current = save;
 
   const navigate = useNavigate();
+
+  // Calculate profileLevel early so it can be used by useQuests
+  const profileLevel = levelFromProfileXp(save.profileXp);
+
+  // Quest system integration
+  const { recordAction, activeQuests, claimReward, claimMilestone, canAcceptMore } = useQuests(profileLevel, []);
 
   const commit = useCallback(
     (s: PopopSave) => {
@@ -631,7 +641,12 @@ function MainScreen({
       ? BATH_IMAGES[save.species]
       : sp.img;
   const level = levelFromXp(save.xp);
-  const profileLevel = levelFromProfileXp(save.profileXp);
+  
+  // Record login quest action on mount (once per session)
+  useEffect(() => {
+    recordAction("login", 1);
+  }, []);
+
   useEffect(() => {
     if (profileLevel < 5 || save.tutorial !== "fini") return;
 
@@ -669,6 +684,11 @@ function MainScreen({
     const run = () => {
       const next = applyAction(saveRef.current, key);
       commit(next);
+      // Record quest progress
+      if (key === "caresser") recordAction("pet", 1);
+      else if (key === "laver") recordAction("wash", 1);
+      else if (key === "jouer") recordAction("play", 1);
+      else if (key === "dormir") recordAction("sleep", 1);
     };
 
     speciesSound(save.species, mood !== "malade");
@@ -713,6 +733,14 @@ function MainScreen({
     clearGreeting();
     commit(next);
 
+    // Record quest progress for feeding
+    recordAction("feed", 1);
+    // Record specific food type
+    if (food === "fraise") recordAction("give_fraise", 1);
+    else if (food === "cookie") recordAction("give_cookie", 1);
+    else if (food === "pomme") recordAction("give_pomme", 1);
+    else if (food === "gateau") recordAction("give_gateau", 1);
+
     setFoodPanel(false);
     speciesSound(current.species, moodOf(current) !== "malade");
     setFx({
@@ -736,6 +764,8 @@ function MainScreen({
     }
 
     commit(next);
+    recordAction("purchase_paid", 1);
+    recordAction("spend_coins", current.coins - next.coins);
   };
   const claimWelcomeCookie = () => {
     const current = saveRef.current;
@@ -943,6 +973,8 @@ function MainScreen({
             commit(
               finishMiniGame(saveRef.current, score, performance, bonusXp),
             );
+            recordAction("finish_minigame", 1);
+            if (performance > 50) recordAction("win_minigame", 1);
             setTab("accueil");
           }}
           disabled={save.tutorial !== "fini"}
@@ -954,7 +986,7 @@ function MainScreen({
 
       {/* Navigation fixe */}
 
-      <nav className="relative z-20 grid grid-cols-5 gap-1 bg-card/95 p-2 shadow-soft">
+      <nav className="relative z-20 grid grid-cols-6 gap-1 bg-card/95 p-2 shadow-soft">
         <NavBtn
           label="Accueil"
           icon={Home}
@@ -991,6 +1023,11 @@ function MainScreen({
           active={tab === "jeux"}
           tutorialActive={save.tutorial !== "fini"}
           onClick={() => setTab("jeux")}
+        />
+        <NavBtn
+          label="Quêtes"
+          icon={ClipboardList}
+          onClick={() => setQuestModalOpen(true)}
         />
         <NavBtn
           label="Amis"
@@ -1043,6 +1080,37 @@ function MainScreen({
             <dt className="text-muted-foreground">Stade de vie</dt>
             <dd className="min-w-0 font-bold">Bébé</dd>
           </dl>
+        </Modal>
+      )}
+
+      {questModalOpen && (
+        <Modal onClose={() => setQuestModalOpen(false)}>
+          <div className="max-h-[75vh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="text-center">
+              <h3 className="font-display text-2xl font-bold text-[#7B4F32]">Journal des Quêtes</h3>
+              <p className="mt-1 text-[12px] text-[#B58A6A]">Suivez votre progression</p>
+            </div>
+            <QuestPanel
+              scrollable={false}
+              activeQuests={activeQuests}
+              onClaim={(questId) => {
+                const result = claimReward(questId);
+                if (result.success && result.rewards) {
+                  // Could add toast notification here
+                  console.log("Quest reward claimed:", result.rewards);
+                }
+              }}
+              onAccept={() => {}}
+              onMilestoneClaim={(questId, threshold) => {
+                const result = claimMilestone(questId, threshold);
+                if (result.success && result.rewards) {
+                  console.log("Milestone claimed:", result.rewards);
+                }
+              }}
+              canAcceptMore={canAcceptMore}
+              profileLevel={profileLevel}
+            />
+          </div>
         </Modal>
       )}
 
