@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, useEffect, useRef } from "react";
 
 const VillageContext = createContext(null);
 
@@ -10,6 +10,7 @@ export function VillageProvider({ children }) {
   const [hintOpen, setHintOpen] = useState(false);
   const [recenterTick, setRecenterTick] = useState(0);
   const [userSpecies, setUserSpecies] = useState("felin");
+  const travelCallbacks = useRef(new Set());
 
   useEffect(() => {
     try {
@@ -31,6 +32,8 @@ export function VillageProvider({ children }) {
     setLocation(key);
     setPlace(card);
     setRecenterTick((tick) => tick + 1);
+    // Notify travel callbacks
+    travelCallbacks.current.forEach((cb) => cb(key));
   }, []);
 
   const goToSquare = useCallback(() => {
@@ -39,6 +42,12 @@ export function VillageProvider({ children }) {
     setPlace(null);
     setLocation("square");
     setRecenterTick((tick) => tick + 1);
+    travelCallbacks.current.forEach((cb) => cb("square"));
+  }, []);
+
+  const registerTravelCallback = useCallback((cb) => {
+    travelCallbacks.current.add(cb);
+    return () => travelCallbacks.current.delete(cb);
   }, []);
 
   const value = useMemo(
@@ -57,6 +66,7 @@ export function VillageProvider({ children }) {
       recenter,
       recenterTick,
       userSpecies,
+      registerTravelCallback,
     }),
     [
       selected,
