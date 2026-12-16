@@ -193,7 +193,7 @@ export default function VillageHUD() {
           <QuestIndicator
             activeQuests={activeQuests}
             onClick={() => setQuestModalOpen(true)}
-            className="hidden sm:flex"
+            className="flex"
           />
           <button type="button" onClick={recenter} aria-label="Recentrer sur l'Hôtel de Ville" className={BUTTON}>
             <LocateFixed className="h-5 w-5" />
