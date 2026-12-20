@@ -22,6 +22,8 @@ import {
   Settings,
   ClipboardList,
 } from "lucide-react";
+import MiniGameHeader from "./MiniGameHeader";
+import MiniGameBackButton from "./MiniGameBackButton";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/accueil_pop.png";
 import remede from "@/assets/remede.svg";
@@ -1515,7 +1517,7 @@ function MiniGame({
   disabled: boolean;
 }) {
   const [selectedGame, setSelectedGame] = useState<
-    "menu" | "stars" | "pairs" | "snake"
+    "menu" | "stars" | "pairs" | "snake" | "galets"
   >("menu");
 
   if (disabled) {
@@ -1547,8 +1549,12 @@ function MiniGame({
     return <Snake onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
   }
 
+  if (selectedGame === "galets") {
+    return <Galets onEnd={onEnd} onBack={() => setSelectedGame("menu")} />;
+  }
+
   return (
-    <main className="relative z-20 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+    <main className="relative z-20 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-5">
       <div className="w-full rounded-3xl border-2 border-primary/70 bg-[#F4E4DA] p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Les mini-jeux</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -1589,9 +1595,18 @@ function MiniGame({
         <p className="mt-1 text-sm text-muted-foreground">
           Guide ton serpent et récupère un maximum de friandises !
         </p>
-        <span className="mt-3 inline-block rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
-          Jouer
-        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setSelectedGame("galets")}
+        className="rounded-3xl bg-card/95 p-5 text-left shadow-soft transition-transform hover:scale-[1.02]"
+      >
+        <span className="text-4xl">🧩</span>
+        <h3 className="mt-2 font-display text-xl font-bold">Galets</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Remplis des rangées en tournant des galets et déclenche la vague !
+        </p>
       </button>
     </main>
   );
@@ -1655,89 +1670,85 @@ function PluieEtoiles({
   }, [time, running]);
 
   return (
-    <main className="relative z-20 flex flex-1 flex-col items-center justify-center gap-4 p-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="self-start text-sm font-bold text-muted-foreground"
-      >
-        ← Tous les mini-jeux
-      </button>
+    <main className="relative z-20 flex flex-1 flex-col items-center min-h-0 overflow-y-auto gap-4 p-5">
+      <MiniGameBackButton onBack={onBack} className="self-start shrink-0" />
 
-      <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
-        <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
+      <div className="flex-1 w-full flex items-center justify-center min-h-0">
+        <div className="-translate-y-2 w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+          <h2 className="font-display text-2xl font-bold">Pluie d'étoiles</h2>
 
-        {!running && !done ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Attrape un maximum d'étoiles en 20 secondes !
-            </p>
-
-            <p className="mt-2 text-sm font-bold">
-              ⭐ Enchaîne 5 étoiles jaunes sans faute pour faire apparaître une étoile rouge ! <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span>
-            </p>
-            <p className="text-sm text-destructive font-bold">
-              Une étoile rouge attrapée rapporte +4 XP bonus.
-            </p>
-
-            <Btn
-              className="mt-3"
-              onClick={() => {
-                setScore(0);
-                setAttempts(0);
-                setSuccessfulHits(0);
-                setBonusXp(0);
-                setStar(null);
-                setTime(20);
-                setDone(false);
-
-                streakRef.current = 0;
-                redQueuedRef.current = false;
-
-                setRunning(true);
-              }}
-            >
-              Commencer
-            </Btn>
-          </>
-        ) : running ? (
-          <p className="font-bold">
-            ⏱ {time}s · ⭐ {score} · <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span> +{bonusXp} XP
-          </p>
-        ) : (
-          <>
-            <p className="font-bold">
-              Bravo ! {score} étoiles jaunes attrapées.
-            </p>
-
-            {bonusXp > 0 && (
-              <p className="mt-2 text-sm font-bold text-destructive">
-                <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span> Bonus étoiles rouges : +{bonusXp} XP !
+          {!running && !done ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Attrape un maximum d'étoiles en 20 secondes !
               </p>
-            )}
 
-            <Btn
-              className="mt-3"
-              onClick={() => {
-                const accuracy = attempts > 0 ? successfulHits / attempts : 0;
+              <p className="mt-2 text-sm font-bold">
+                ⭐ Enchaîne 5 étoiles jaunes sans faute pour faire apparaître une étoile rouge ! <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span>
+              </p>
+              <p className="text-sm text-destructive font-bold">
+                Une étoile rouge attrapée rapporte +4 XP bonus.
+              </p>
 
-                const scoreRatio = Math.min(score / 15, 1);
+              <Btn
+                className="mt-3"
+                onClick={() => {
+                  setScore(0);
+                  setAttempts(0);
+                  setSuccessfulHits(0);
+                  setBonusXp(0);
+                  setStar(null);
+                  setTime(20);
+                  setDone(false);
 
-                const performance = Math.round(
-                  (scoreRatio * 0.65 + accuracy * 0.35) * 100,
-                );
+                  streakRef.current = 0;
+                  redQueuedRef.current = false;
 
-                onEnd(score, performance, bonusXp);
-              }}
-            >
-              Retour au compagnon
-            </Btn>
-          </>
-        )}
+                  setRunning(true);
+                }}
+              >
+                Commencer
+              </Btn>
+            </>
+          ) : running ? (
+            <p className="font-bold">
+              ⏱ {time}s · ⭐ {score} · <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span> +{bonusXp} XP
+            </p>
+          ) : (
+            <>
+              <p className="font-bold">
+                Bravo ! {score} étoiles jaunes attrapées.
+              </p>
+
+              {bonusXp > 0 && (
+                <p className="mt-2 text-sm font-bold text-destructive">
+                  <span className="inline-block text-xxl leading-none text-[#FA5252]">★</span> Bonus étoiles rouges : +{bonusXp} XP !
+                </p>
+              )}
+
+              <Btn
+                className="mt-3"
+                onClick={() => {
+                  const accuracy = attempts > 0 ? successfulHits / attempts : 0;
+
+                  const scoreRatio = Math.min(score / 15, 1);
+
+                  const performance = Math.round(
+                    (scoreRatio * 0.65 + accuracy * 0.35) * 100,
+                  );
+
+                  onEnd(score, performance, bonusXp);
+                }}
+              >
+                Retour au compagnon
+              </Btn>
+            </>
+          )}
+        </div>
       </div>
 
       {running && (
-        <div className="grid w-full grid-cols-3 gap-3">
+        <div className="-translate-y-2 grid w-full grid-cols-3 gap-3">
           {Array.from({ length: 9 }, (_, i) => (
             <button
               key={i}
@@ -1811,11 +1822,11 @@ function PetitesPaires({
 
   const finished = cards.length > 0 && matched.length === cards.length;
 
-  function startGame() {
+  function startGame(pairCount: number) {
     const symbols = ["🍓", "🍎", "🍪", "🎂", "🐱", "🤖", "🐉", "👻"];
     const deck = [
-      ...symbols.slice(0, difficulty),
-      ...symbols.slice(0, difficulty),
+      ...symbols.slice(0, pairCount),
+      ...symbols.slice(0, pairCount),
     ];
 
     for (let i = deck.length - 1; i > 0; i--) {
@@ -1823,6 +1834,7 @@ function PetitesPaires({
       [deck[i], deck[j]] = [deck[j], deck[i]];
     }
 
+    setDifficulty(pairCount);
     setCards(deck);
     setFlipped([]);
     setMatched([]);
@@ -1866,77 +1878,12 @@ function PetitesPaires({
   }
 
   return (
-    <main className="relative z-20 flex flex-1 flex-col items-center gap-4 overflow-y-auto p-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="self-start text-sm font-bold text-muted-foreground"
-      >
-        ← Tous les mini-jeux
-      </button>
+    <main className="relative z-20 flex min-h-0 flex-1 flex-col items-center gap-4 overflow-hidden p-5">
+      <MiniGameBackButton onBack={onBack} className="self-start shrink-0" />
 
-      <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+      <div className="w-full shrink-0 rounded-3xl bg-card/95 p-5 text-center shadow-soft">
         <h2 className="font-display text-2xl font-bold">Petites paires</h2>
-
-        {cards.length === 0 ? (
-          <>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Choisis ton niveau pour commencer.
-            </p>
-
-            <div className="mt-4 flex justify-center gap-2">
-              {[3, 6, 8].map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  onClick={() => setDifficulty(count)}
-                  className={`rounded-2xl px-4 py-2 text-sm font-bold ${
-                    difficulty === count
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary/60"
-                  }`}
-                >
-                  {count === 3 ? "Facile" : count === 6 ? "Moyen" : "Difficile"}
-                </button>
-              ))}
-            </div>
-
-            <p className="mt-3 text-xs text-muted-foreground">
-              {difficulty} paires · {difficulty * 2} cartes
-            </p>
-
-            <Btn className="mt-3" onClick={startGame}>
-              Commencer
-            </Btn>
-          </>
-        ) : finished ? (
-          <>
-            <p className="mt-2 font-bold">
-              Bravo ! Toutes les paires sont retrouvées 🎉
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {attempts} tentatives pour retrouver {difficulty} paires.
-            </p>
-            <Btn
-              className="mt-3"
-              onClick={() => {
-                const performance = Math.round(
-                  Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      100 - ((attempts - difficulty) / (difficulty * 3)) * 100,
-                    ),
-                  ),
-                );
-
-                onEnd(difficulty, performance);
-              }}
-            >
-              Récupérer mes récompenses
-            </Btn>
-          </>
-        ) : (
+        {cards.length > 0 && (
           <div className="mt-2 flex justify-center gap-5 text-sm font-bold">
             <span>🧠 {difficulty} paires</span>
             <span>🔄 {attempts} tentatives</span>
@@ -1944,40 +1891,117 @@ function PetitesPaires({
         )}
       </div>
 
-      {cards.length > 0 && (
-        <div
-          className={`mx-auto grid w-full max-w-[560px] gap-3 ${
-            difficulty === 3 ? "grid-cols-3" : "grid-cols-4"
-          }`}
-        >
-          {cards.map((symbol, index) => {
-            const isVisible =
-              flipped.includes(index) || matched.includes(index);
+      <div className="min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-[560px] flex-col items-center justify-center gap-4">
+          {cards.length === 0 ? (
+            <div className="w-full rounded-3xl bg-card p-5 text-center shadow-soft">
+              <p className="mt-2 text-sm text-muted-foreground">
+                Choisis ton niveau pour commencer.
+              </p>
 
-            return (
-              <button
-                key={index}
-                type="button"
-                aria-label={isVisible ? symbol : "Carte cachée"}
-                disabled={matched.includes(index) || checking || finished}
-                onClick={() => flipCard(index)}
-                className={`flex aspect-square items-center justify-center rounded-2xl text-3xl shadow-soft transition-all ${
-                  matched.includes(index)
-                    ? "bg-primary/20"
-                    : isVisible
-                      ? "bg-card"
-                      : "bg-secondary/80"
+              <div className="mt-6 space-y-3">
+                {[
+                  {
+                    count: 3,
+                    title: "Facile",
+                    description:
+                      "3 paires · 6 cartes · grille 3 colonnes × 2 rangées",
+                  },
+                  {
+                    count: 6,
+                    title: "Moyen",
+                    description:
+                      "6 paires · 12 cartes · grille 4 colonnes × 3 rangées",
+                  },
+                  {
+                    count: 8,
+                    title: "Difficile",
+                    description:
+                      "8 paires · 16 cartes · grille 4 colonnes × 4 rangées",
+                  },
+                ].map(({ count, title, description }) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => startGame(count)}
+                    className="w-full rounded-2xl border-2 border-border bg-background p-3 text-left transition hover:border-primary"
+                  >
+                    <span className="block font-bold">{title}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {finished && (
+                <div className="w-full rounded-3xl bg-card/95 p-5 text-center shadow-soft">
+                  <p className="mt-2 font-bold">
+                    Bravo ! Toutes les paires sont retrouvées 🎉
+                  </p>
+                  <Btn
+                    className="mt-3"
+                    onClick={() => {
+                      const performance = Math.round(
+                        Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            100 -
+                              ((attempts - difficulty) / (difficulty * 3)) *
+                                100,
+                          ),
+                        ),
+                      );
+
+                      onEnd(difficulty, performance);
+                    }}
+                  >
+                    Récupérer mes récompenses
+                  </Btn>
+                </div>
+              )}
+
+              <div
+                className={`mx-auto grid w-full max-w-[560px] gap-3 ${
+                  difficulty === 3 ? "grid-cols-3" : "grid-cols-4"
                 }`}
               >
-                {isVisible ? symbol : "❔"}
-              </button>
-            );
-          })}
+                {cards.map((symbol, index) => {
+                  const isVisible =
+                    flipped.includes(index) || matched.includes(index);
+
+                  return (
+                    <button
+                      key={index}
+                      type="button"
+                      aria-label={isVisible ? symbol : "Carte cachée"}
+                      disabled={matched.includes(index) || checking || finished}
+                      onClick={() => flipCard(index)}
+                      className={`flex aspect-square items-center justify-center rounded-2xl text-3xl shadow-soft transition-all ${
+                        matched.includes(index)
+                          ? "bg-primary/20"
+                          : isVisible
+                            ? "bg-card"
+                            : "bg-secondary/80"
+                      }`}
+                    >
+                      {isVisible ? symbol : "❔"}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </main>
   );
 }
+import Galets from "./Galets.tsx";
+
 function Profil({ save, onReset }: { save: PopopSave; onReset: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
