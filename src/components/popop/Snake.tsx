@@ -447,7 +447,7 @@ export default function Snake({ onEnd, onBack }: SnakeProps) {
             </div>
           </div>
 
-          <div className="mx-auto grid w-full max-w-[240px] flex-shrink-0 grid-cols-4 gap-1.5">
+          <div className="mx-auto hidden w-full max-w-[240px] flex-shrink-0 grid-cols-4 gap-1.5 sm:grid">
             <button
               onClick={() => changeDirection("left")}
               className="aspect-square flex items-center justify-center rounded-lg bg-card text-lg font-bold shadow-soft"

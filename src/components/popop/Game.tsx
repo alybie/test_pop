@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import MiniGameHeader from "./MiniGameHeader";
 import MiniGameBackButton from "./MiniGameBackButton";
+import { Egg } from "./Egg";
 import chambre from "@/assets/chambre.jpg";
 import accueil from "@/assets/accueil_pop.png";
 import remede from "@/assets/remede.svg";

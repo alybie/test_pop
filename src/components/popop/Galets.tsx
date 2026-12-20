@@ -478,7 +478,7 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
     <main className="relative z-20 mx-auto flex min-h-0 w-full max-w-[500px] flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-3 py-1 select-none overscroll-none sm:px-4 sm:py-2">
       <MiniGameBackButton onBack={onBack} className="self-start" />
 
-      <div className="w-full rounded-3xl bg-card/95 p-3 sm:p-4 shadow-soft flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
+      <div className="w-full rounded-3xl bg-card/95 px-3 py-2 sm:p-4 shadow-soft flex flex-col sm:flex-row items-center gap-1 sm:gap-4">
         <div className="flex w-full min-w-0 flex-col items-center gap-1 text-center sm:w-auto sm:flex-1">
           <h2 className="font-display text-2xl font-bold">Galets</h2>
           <div
@@ -621,7 +621,7 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
             type="button"
             data-a={b.a}
             aria-label={b.label}
-            className="min-h-[48px] select-none touch-manipulation rounded-[16px] font-black text-base sm:text-lg transition active:scale-[0.97]"
+            className="hidden min-h-[48px] select-none touch-manipulation rounded-[16px] font-black text-base transition active:scale-[0.97] sm:flex sm:text-lg"
             style={{
               background: "#fff7e6",
               color: "#14505a",
