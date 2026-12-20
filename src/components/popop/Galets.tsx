@@ -52,6 +52,7 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
   const [gameStarted, setGameStarted] = useState(false);
 
   const sizeRef = useRef(10);
+  const insetRef = useRef(0);
   const grilleRef = useRef<Board | null>(null);
   const pieceRef = useRef<Piece | null>(null);
   const suivanteRef = useRef<Piece | null>(null);
@@ -313,11 +314,12 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
     const x = cv.getContext("2d");
     if (!x) return;
     const T = sizeRef.current;
-    x.clearRect(0, 0, L * T, H * T);
+    const inset = insetRef.current;
+    x.clearRect(0, 0, L * T + inset * 2, H * T + inset * 2);
     const grille = grilleRef.current;
     if (!grille) return;
     grille.forEach((r, j) =>
-      r.forEach((v, i) => v && galet(x, i * T, j * T, T, v)),
+      r.forEach((v, i) => v && galet(x, inset + i * T, inset + j * T, T, v)),
     );
     if (stateRef.current === "fin") return;
     const p = pieceRef.current;
@@ -325,9 +327,13 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
     let y = p.y;
     while (libre(p.c, p.x, y + 1)) y++;
     x.globalAlpha = 0.25;
-    p.c.forEach(([a, b]) => galet(x, (p.x + a) * T, (y + b) * T, T, p.t));
+    p.c.forEach(([a, b]) =>
+      galet(x, inset + (p.x + a) * T, inset + (y + b) * T, T, p.t),
+    );
     x.globalAlpha = 1;
-    p.c.forEach(([a, b]) => galet(x, (p.x + a) * T, (p.y + b) * T, T, p.t));
+    p.c.forEach(([a, b]) =>
+      galet(x, inset + (p.x + a) * T, inset + (p.y + b) * T, T, p.t),
+    );
   };
 
   const taille = () => {
@@ -338,18 +344,25 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
     if (!zone) return;
     const box = zone.getBoundingClientRect();
     if (!box || box.width <= 0 || box.height <= 0) return;
-    const maxCellByWidth = (box.width - 6) / L;
-    const maxCellByHeight = (box.height - 11) / H;
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
+    const inset = isMobile ? 6 : 0;
+    const mobileComfortReserve = isMobile ? 8 : 0;
+    const maxCellByWidth = (box.width - 6 - inset * 2) / L;
+    const maxCellByHeight =
+      (box.height - 11 - inset * 2 - mobileComfortReserve) / H;
     if (maxCellByWidth <= 0) return;
     const T =
       maxCellByHeight > 0
         ? Math.min(maxCellByWidth, maxCellByHeight)
         : maxCellByWidth;
     const r = devicePixelRatio || 1;
-    cv.width = Math.round(L * T * r);
-    cv.height = Math.round(H * T * r);
-    cv.style.width = `${L * T}px`;
-    cv.style.height = `${H * T}px`;
+    const canvasWidth = L * T + inset * 2;
+    const canvasHeight = H * T + inset * 2;
+    insetRef.current = inset;
+    cv.width = Math.round(canvasWidth * r);
+    cv.height = Math.round(canvasHeight * r);
+    cv.style.width = `${canvasWidth}px`;
+    cv.style.height = `${canvasHeight}px`;
     sizeRef.current = T;
     const x = cv.getContext("2d");
     if (!x) return;
@@ -492,8 +505,8 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-1 shrink-0">
-          <div className="text-xs sm:text-sm text-muted-foreground">Pièce suivante</div>
+        <div className="flex flex-row items-center gap-1 shrink-0 sm:flex-col">
+          <div className="whitespace-nowrap text-xs sm:text-sm text-muted-foreground">Pièce suivante</div>
           <div className="flex items-center gap-1">
             <canvas
               ref={nextRef}
@@ -544,7 +557,7 @@ export default function Galets({ onEnd, onBack }: GaletsProps) {
             background: "#fff7e6e0",
             border: "3px solid #fff7e6",
             boxShadow: "0 5px 0 #d9a86a",
-            borderRadius: "6px 6px 28px 28px",
+            borderRadius: "12px",
             width: "100%",
             height: "100%",
           }}
